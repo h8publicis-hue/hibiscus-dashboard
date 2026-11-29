@@ -550,7 +550,7 @@ async function exportToPDF(
     doc.setFontSize(6);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(...hex('#c4b5fd'));
-    doc.text('Desenvolvido por H8 Sistemas', W / 2, 296, { align: 'center' });
+    doc.text('Desenvolvido por H8 Publi · h8publi.com.br', W / 2, 296, { align: 'center' });
     doc.setFontSize(6);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(...hex('#d1d5db'));

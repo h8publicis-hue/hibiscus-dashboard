@@ -1112,7 +1112,7 @@ async function gerarPDF(occ: OccupancyState, reservas: LoungeReserva[], dataRef?
     doc.setFillColor(...hex('#7c3aed'));
     doc.rect(0, PH - 2, PW, 2, 'F');
     doc.setFontSize(7); doc.setFont('helvetica', 'italic'); doc.setTextColor(...hex('#9ca3af'));
-    doc.text('Desenvolvido por H8 Sistemas', ML, PH - 4);
+    doc.text('Desenvolvido por H8 Publi · h8publi.com.br', ML, PH - 4);
     doc.text(`Pagina ${p} de ${pages}`, PW - ML, PH - 4, { align: 'right' });
   }
 
@@ -1446,7 +1446,7 @@ export function OccupancyInput() {
 
       <div className="text-center py-6">
         <p className="text-[10px] text-gray-300 leading-tight">Desenvolvido por</p>
-        <p className="text-[11px] font-bold text-gray-400 leading-tight">H8 Sistemas</p>
+        <p className="text-[11px] font-bold text-gray-400 leading-tight"><a href="https://h8publi.com.br" target="_blank" rel="noopener noreferrer" className="hover:underline">H8 Publi</a></p>
       </div>
 
       {showReservaModal   && <ReservaModal  onClose={() => setShowReservaModal(false)}  onSave={r => setReservas(prev => [...prev, r])} />}

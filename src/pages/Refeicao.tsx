@@ -327,7 +327,7 @@ export function Refeicao() {
 
       {/* Rodapé */}
       <div className="text-center py-3 border-t border-gray-700">
-        <p className="text-[9px] text-gray-600 leading-tight">Desenvolvido por H8 Sistemas</p>
+        <p className="text-[9px] text-gray-600 leading-tight">Desenvolvido por <a href="https://h8publi.com.br" target="_blank" rel="noopener noreferrer" className="hover:underline">H8 Publi</a></p>
       </div>
     </div>
   );

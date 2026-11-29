@@ -522,7 +522,7 @@ function BoxEscala() {
         doc.line(ML, 287, W - MR, 287);
         doc.setFontSize(7); doc.setFont('helvetica', 'normal');
         doc.setTextColor(...hex('#9ca3af'));
-        doc.text('Hibiscus Beach Club · H8 Sistemas', ML, 291);
+        doc.text('Hibiscus Beach Club · H8 Publi · h8publi.com.br', ML, 291);
         doc.text(`${p} / ${pageCount}`, W - MR, 291, { align: 'right' });
       }
 

@@ -349,7 +349,7 @@ export function Portaria() {
 
       <div className="text-center py-6">
         <p className="text-[10px] text-gray-300 leading-tight">Desenvolvido por</p>
-        <p className="text-[11px] font-bold text-gray-400 leading-tight">H8 Sistemas</p>
+        <p className="text-[11px] font-bold text-gray-400 leading-tight"><a href="https://h8publi.com.br" target="_blank" rel="noopener noreferrer" className="hover:underline">H8 Publi</a></p>
       </div>
     </div>
   );

@@ -268,7 +268,7 @@ async function gerarPDF(data: {
     doc.setPage(p);
     doc.setFillColor(...hex('#7c3aed')); doc.rect(0, 292, W, 3, 'F');
     doc.setFontSize(7); doc.setFont('helvetica', 'italic'); doc.setTextColor(...hex('#9ca3af'));
-    doc.text('Desenvolvido por H8 Sistemas', ML, 297);
+    doc.text('Desenvolvido por H8 Publi · h8publi.com.br', ML, 297);
     doc.text(`Página ${p} de ${pages}`, W - MR, 297, { align: 'right' });
   }
 

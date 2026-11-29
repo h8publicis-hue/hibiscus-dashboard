@@ -159,7 +159,7 @@ function Dashboard() {
         </div>
         <footer className="text-center py-2 text-[10px] text-gray-400 dark:text-gray-500 select-none leading-tight">
           <span className="opacity-70">Desenvolvido por</span>{' '}
-          <span className="font-semibold text-gray-500 dark:text-gray-400">H8 Sistemas</span>
+          <a href="https://h8publi.com.br" target="_blank" rel="noopener noreferrer" className="font-semibold text-gray-500 dark:text-gray-400 hover:underline">H8 Publi</a>
         </footer>
       </div>
     );
@@ -225,7 +225,7 @@ function Dashboard() {
       {/* Rodapé só no desktop — no mobile está dentro do BottomNav */}
       <footer className="hidden lg:block fixed bottom-2 left-0 right-0 z-40 text-center py-2 text-[10px] text-gray-400 dark:text-gray-500 select-none leading-tight">
         <span className="opacity-70">Desenvolvido por</span>{' '}
-        <span className="font-semibold text-gray-500 dark:text-gray-400">H8 Sistemas</span>
+        <a href="https://h8publi.com.br" target="_blank" rel="noopener noreferrer" className="font-semibold text-gray-500 dark:text-gray-400 hover:underline">H8 Publi</a>
       </footer>
     </>
   );

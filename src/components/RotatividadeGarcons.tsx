@@ -158,7 +158,7 @@ export function RotatividadeGarcons() {
 
     doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(107, 114, 128);
     const nota = linhas.some(l => l.seqMax >= limite) ? `(!) ${limite} ou mais dias seguidos na mesma área.   ` : '';
-    doc.text(nota + 'Gerado em ' + new Date().toLocaleString('pt-BR', { timeZone: 'America/Recife' }) + ' · Tecnologia H8 Sistemas', ML, 203);
+    doc.text(nota + 'Gerado em ' + new Date().toLocaleString('pt-BR', { timeZone: 'America/Recife' }) + ' · Tecnologia H8 Publi · h8publi.com.br', ML, 203);
     doc.save(`rotatividade-${mes}.pdf`);
   }
 

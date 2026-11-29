@@ -299,7 +299,7 @@ export function MapaKds() {
 
           {/* Crédito */}
           <p className="text-[8px] text-white/20 text-center mt-auto pt-2 pb-1 leading-tight">
-            Tecnologia H8 Sistemas
+            Tecnologia <a href="https://h8publi.com.br" target="_blank" rel="noopener noreferrer" className="hover:underline">H8 Publi</a>
           </p>
         </div>
 

@@ -519,7 +519,7 @@ function GarcomApp() {
       </div>
 
       <footer className="mt-4 text-center py-2 text-[10px] text-gray-300 select-none">
-        Desenvolvido por <span className="font-semibold">H8 Sistemas</span>
+        Desenvolvido por <a href="https://h8publi.com.br" target="_blank" rel="noopener noreferrer" className="font-semibold hover:underline">H8 Publi</a>
       </footer>
 
       {confirmRange && (

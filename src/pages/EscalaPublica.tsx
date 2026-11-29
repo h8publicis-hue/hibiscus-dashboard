@@ -251,7 +251,7 @@ export function EscalaPublica() {
         <p className="text-[10px] text-gray-300 text-center">
           Hibiscus Beach Club · Acesso restrito · Sujeito a alterações
         </p>
-        <p className="text-[9px] text-gray-200 text-center pb-4">Desenvolvido por H8 Sistemas</p>
+        <p className="text-[9px] text-gray-200 text-center pb-4">Desenvolvido por <a href="https://h8publi.com.br" target="_blank" rel="noopener noreferrer" className="hover:underline">H8 Publi</a></p>
       </div>
     </div>
   );
