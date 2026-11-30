@@ -659,10 +659,17 @@ const CLASSES: { cls: ClasseNps; label: string; cor: string }[] = [
   { cls: 'putz',     label: 'Putz (negativo)', cor: 'bg-red-600 hover:bg-red-700' },
 ];
 
-// Revisão humana: respostas com nota alta e texto de aparência negativa
-function RevisaoNps({ suspeitas, revisadas, ajustadas, onChanged }: {
-  suspeitas: RecentResponse[]; revisadas: RecentResponse[]; ajustadas: number; onChanged: () => void;
+const CLASSES_BAIXA: { cls: ClasseNps; label: string; cor: string }[] = [
+  { cls: 'putz',     label: 'Manter negativo', cor: 'bg-red-600 hover:bg-red-700' },
+  { cls: 'oxente',   label: 'Oxente (neutro)', cor: 'bg-yellow-500 hover:bg-yellow-600' },
+  { cls: 'arretado', label: 'Arretado (positivo)', cor: 'bg-green-600 hover:bg-green-700' },
+];
+
+// Revisão humana: nota alta com texto negativo, ou nota baixa com texto positivo
+function RevisaoNps({ suspeitas, suspeitasBaixas, revisadas, ajustadas, onChanged }: {
+  suspeitas: RecentResponse[]; suspeitasBaixas: RecentResponse[]; revisadas: RecentResponse[]; ajustadas: number; onChanged: () => void;
 }) {
+  const [aba, setAba] = useState<'alta' | 'baixa'>('alta');
   const [aberto, setAberto] = useState(false);
   const [salvando, setSalvando] = useState<string | null>(null);
   const [erro, setErro] = useState('');
@@ -671,7 +678,9 @@ function RevisaoNps({ suspeitas, revisadas, ajustadas, onChanged }: {
   const [senha, setSenha] = useState('');
   const [erroSenha, setErroSenha] = useState('');
   const [verificando, setVerificando] = useState(false);
-  if (suspeitas.length === 0 && revisadas.length === 0) return null;
+  if (suspeitas.length === 0 && suspeitasBaixas.length === 0 && revisadas.length === 0) return null;
+  const lista = aba === 'alta' ? suspeitas : suspeitasBaixas;
+  const classes = aba === 'alta' ? CLASSES : CLASSES_BAIXA;
 
   function alternar() {
     if (aberto) { setAberto(false); return; }
@@ -706,8 +715,11 @@ function RevisaoNps({ suspeitas, revisadas, ajustadas, onChanged }: {
     <div className="mx-6 mb-3 shrink-0 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20">
       <button onClick={alternar} className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left">
         <span className="text-sm font-semibold text-amber-800 dark:text-amber-300">
-          {suspeitas.length > 0
-            ? `${suspeitas.length} resposta${suspeitas.length > 1 ? 's' : ''} para revisar (nota alta com texto negativo)`
+          {suspeitas.length + suspeitasBaixas.length > 0
+            ? [
+                suspeitas.length > 0 && `${suspeitas.length} nota alta com texto negativo`,
+                suspeitasBaixas.length > 0 && `${suspeitasBaixas.length} nota baixa com texto positivo`,
+              ].filter(Boolean).join(' · ') + ' para revisar'
             : 'Nenhuma resposta pendente de revisão'}
           {ajustadas > 0 && <span className="ml-2 font-normal text-xs text-amber-700 dark:text-amber-400">· {ajustadas} reclassificada{ajustadas > 1 ? 's' : ''} no período</span>}
         </span>
@@ -727,8 +739,18 @@ function RevisaoNps({ suspeitas, revisadas, ajustadas, onChanged }: {
           <p className="text-xs text-amber-800/80 dark:text-amber-300/80">
             Leia o comentário e defina a classificação que conta no NPS. A nota original da planilha não muda.
           </p>
+          <div className="flex gap-2">
+            {([['alta', 'Nota alta, texto negativo', suspeitas.length], ['baixa', 'Nota baixa, texto positivo', suspeitasBaixas.length]] as const).map(([k, label, n]) => (
+              <button key={k} onClick={() => setAba(k)}
+                className={clsx('px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors',
+                  aba === k ? 'bg-amber-600 text-white border-amber-600' : 'bg-white dark:bg-gray-800 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700')}>
+                {label} ({n})
+              </button>
+            ))}
+          </div>
           {erro && <p className="text-xs text-red-600">{erro}</p>}
-          {suspeitas.map(r => (
+          {lista.length === 0 && <p className="text-xs text-gray-500 dark:text-gray-400">Nenhuma resposta pendente nesta lista.</p>}
+          {lista.map(r => (
             <div key={r.fixId} className="rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 p-3">
               <div className="flex items-center justify-between text-[11px] text-gray-500 dark:text-gray-400 mb-1">
                 <span>{fmt(r.date)}{r.nome ? ` · ${r.nome}` : ''}{r.pulseira ? ` · pulseira ${r.pulseira}` : ''}</span>
@@ -736,7 +758,7 @@ function RevisaoNps({ suspeitas, revisadas, ajustadas, onChanged }: {
               </div>
               <p className="text-sm text-gray-800 dark:text-gray-100 whitespace-pre-wrap">{r.text}</p>
               <div className="flex flex-wrap gap-2 mt-3">
-                {CLASSES.map(c => (
+                {classes.map(c => (
                   <button key={c.cls} disabled={salvando === r.fixId} onClick={() => decidir(r, c.cls)}
                     className={clsx('px-3 py-1.5 rounded-lg text-xs font-semibold text-white disabled:opacity-50', c.cor)}>{c.label}</button>
                 ))}
@@ -903,6 +925,7 @@ export function Satisfaction({ period }: SatisfactionProps) {
 
       <RevisaoNps
         suspeitas={data?.suspeitas ?? []}
+        suspeitasBaixas={data?.suspeitasBaixas ?? []}
         revisadas={data?.revisadas ?? []}
         ajustadas={data?.ajustadas ?? 0}
         onChanged={() => setReloadKey(k => k + 1)}

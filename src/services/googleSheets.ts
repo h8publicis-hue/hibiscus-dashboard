@@ -139,6 +139,17 @@ function pareceNegativo(text: string): boolean {
   return SINAIS_NEGATIVOS.some(k => t.includes(k));
 }
 
+// Triagem inversa: 1–2★ cujo texto parece positivo
+const SINAIS_POSITIVOS = [
+  'amei', 'adorei', 'adoro', 'maravilh', 'excelente', 'otimo', 'otima', 'perfeit', 'lindo', 'linda', 'recomendo',
+  'parabens', 'incrivel', 'delicios', 'fantastic', 'sensacional', 'espetacul', 'nota 10', 'show de bola', 'amamos',
+  'adoramos', 'gostei muito', 'gostamos', 'muito bom', 'muito boa', 'tudo otimo', 'experiencia incrivel', 'voltarei', 'voltaremos',
+];
+function parecePositivo(text: string): boolean {
+  const t = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return SINAIS_POSITIVOS.some(k => t.includes(k)) && !pareceNegativo(text) && !/nao (recomend|gostei|voltaria|volto)/.test(t);
+}
+
 // ── Cache (5 min) + in-flight dedup ──────────────────────────────────────────
 let rowCache: { rows: GVizRow[]; fetchedAt: number } | null = null;
 let rowInflight: Promise<GVizRow[]> | null = null;
@@ -291,6 +302,9 @@ async function _fetchSatisfactionData(period: string): Promise<SurveyMonkeyData>
   const suspeitas = recentes
     .filter(e => e.score >= 4 && !fixes[fixIdE(e)] && pareceNegativo(e.text))
     .sort((a, b) => b.date.getTime() - a.date.getTime()).map(toResponse);
+  const suspeitasBaixas = recentes
+    .filter(e => e.score <= 2 && !fixes[fixIdE(e)] && parecePositivo(e.text))
+    .sort((a, b) => b.date.getTime() - a.date.getTime()).map(toResponse);
   const revisadas = recentes
     .filter(e => !!fixes[fixIdE(e)])
     .sort((a, b) => b.date.getTime() - a.date.getTime()).map(toResponse);
@@ -322,6 +336,7 @@ async function _fetchSatisfactionData(period: string): Promise<SurveyMonkeyData>
     npsHistory,
     ajustadas,
     suspeitas,
+    suspeitasBaixas,
     revisadas,
     recentResponses,
     allTimeResponses,

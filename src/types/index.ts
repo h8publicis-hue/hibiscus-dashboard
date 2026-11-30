@@ -83,6 +83,7 @@ export interface SurveyMonkeyData {
   surveys: Survey[];
   ajustadas?: number;                 // respostas do período reclassificadas na revisão
   suspeitas?: RecentResponse[];       // 4–5★ com texto negativo, ainda sem revisão
+  suspeitasBaixas?: RecentResponse[]; // 1–2★ com texto positivo, ainda sem revisão
   revisadas?: RecentResponse[];       // já revisadas (permite desfazer)
 }
 
