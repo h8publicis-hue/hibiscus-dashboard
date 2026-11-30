@@ -717,8 +717,8 @@ function RevisaoNps({ suspeitas, suspeitasBaixas, revisadas, ajustadas, onChange
         <span className="text-sm font-semibold text-amber-800 dark:text-amber-300">
           {suspeitas.length + suspeitasBaixas.length > 0
             ? [
-                suspeitas.length > 0 && `${suspeitas.length} nota alta com texto negativo`,
-                suspeitasBaixas.length > 0 && `${suspeitasBaixas.length} nota baixa com texto positivo`,
+                suspeitas.length > 0 && `${suspeitas.length} com nota alta e texto negativo`,
+                suspeitasBaixas.length > 0 && `${suspeitasBaixas.length} com nota baixa e texto positivo`,
               ].filter(Boolean).join(' · ') + ' para revisar'
             : 'Nenhuma resposta pendente de revisão'}
           {ajustadas > 0 && <span className="ml-2 font-normal text-xs text-amber-700 dark:text-amber-400">· {ajustadas} reclassificada{ajustadas > 1 ? 's' : ''} no período</span>}
