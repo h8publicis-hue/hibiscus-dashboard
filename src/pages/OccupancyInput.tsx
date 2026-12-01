@@ -319,9 +319,20 @@ function LoungeModal({ idx, value, info: infoInit, currentBeach, max, onClose, o
                 style={{ width: `${Math.round((qty / max) * 100)}%` }} />
             </div>
 
-            {info.transferido && (
-              <p className="text-xs text-orange-500 font-medium flex items-center gap-1">🔄 Transferência do Beach registrada</p>
-            )}
+            {/* Transferência do Beach: registro (não altera os contadores) — permite corrigir se foi perdida */}
+            <div className={`rounded-xl px-3 py-2 flex items-center justify-between gap-2 ${info.transferido ? 'bg-orange-50 border border-orange-200' : 'bg-gray-50'}`}>
+              <div className="min-w-0">
+                <p className={`text-xs font-semibold ${info.transferido ? 'text-orange-600' : 'text-gray-500'}`}>🔄 Transferência do Beach</p>
+                <p className="text-[10px] text-gray-400">Só registro para o relatório — não altera o Beach</p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button type="button" className="w-7 h-7 rounded-lg bg-white border border-gray-200 text-gray-600 active:bg-gray-100 select-none"
+                  onClick={() => setInfo(i => { const n = Math.max(0, (i.transferidos ?? 0) - 1); return { ...i, transferidos: n, transferido: n > 0 }; })}>−</button>
+                <span className="text-base font-bold text-gray-900 w-5 text-center">{info.transferidos ?? 0}</span>
+                <button type="button" className="w-7 h-7 rounded-lg bg-white border border-gray-200 text-gray-600 active:bg-gray-100 select-none"
+                  onClick={() => setInfo(i => { const n = (i.transferidos ?? 0) + 1; return { ...i, transferidos: n, transferido: true }; })}>+</button>
+              </div>
+            </div>
 
             {/* Categorias do lounge — linked ao contador principal */}
             <div className="grid grid-cols-2 gap-3 pt-1">
