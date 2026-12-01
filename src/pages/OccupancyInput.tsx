@@ -395,6 +395,79 @@ function LoungeModal({ idx, value, info: infoInit, currentBeach, max, onClose, o
   );
 }
 
+// ── Seletor de lounge com status (verde = ocupado, azul = reservado) ──────────
+function LoungeSelect({ value, onChange, data, ignoreId }: {
+  value: number;
+  onChange: (n: number) => void;
+  data: string;
+  ignoreId?: string;
+}) {
+  const [open,      setOpen]      = useState(false);
+  const [reservas,  setReservas]  = useState<LoungeReserva[]>([]);
+  const [ocupados,  setOcupados]  = useState<number[]>([]);
+  const ref = useRef<HTMLDivElement>(null);
+  const ehHoje = data === todayBRT();
+
+  useEffect(() => {
+    let vivo = true;
+    fetchReservas(data).then(rs => { if (vivo) setReservas(rs); });
+    if (ehHoje) fetchOcc().then(o => { if (vivo) setOcupados(o.lounges ?? []); });
+    else setOcupados([]);
+    return () => { vivo = false; };
+  }, [data, ehHoje]);
+
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('mousedown', h);
+    return () => document.removeEventListener('mousedown', h);
+  }, [open]);
+
+  const reservaDe = (idx: number) =>
+    reservas.find(r => r.id !== ignoreId && r.loungeIdx === idx && (r.status === 'reserva' || r.status === 'confirmada'));
+  const estado = (idx: number) => {
+    const r = reservaDe(idx);
+    if (r) return { tipo: 'reservado' as const, rotulo: `Reservado${r.info.nome ? ` · ${r.info.nome}` : ''}` };
+    if ((ocupados[idx] ?? 0) > 0) return { tipo: 'ocupado' as const, rotulo: `Ocupado · ${ocupados[idx]} pessoa${ocupados[idx] > 1 ? 's' : ''}` };
+    return { tipo: 'livre' as const, rotulo: '' };
+  };
+  const atual = estado(value - 501);
+
+  return (
+    <div className="relative" ref={ref}>
+      <button type="button" onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center justify-between gap-2 rounded-xl border border-gray-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-gray-300">
+        <span className="flex items-center gap-2 min-w-0">
+          <span className={`w-2 h-2 rounded-full shrink-0 ${atual.tipo === 'reservado' ? 'bg-blue-500' : atual.tipo === 'ocupado' ? 'bg-green-500' : 'bg-gray-300'}`} />
+          <span className="truncate">Lounge {value}</span>
+        </span>
+        <span className="text-gray-400 text-xs">▾</span>
+      </button>
+      {open && (
+        <div className="absolute z-20 left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-lg py-1">
+          {Array.from({ length: SPACE_CONFIGS.lounge.count }, (_, i) => {
+            const n = 501 + i, e = estado(i), bloqueado = e.tipo === 'reservado';
+            return (
+              <button type="button" key={n} disabled={bloqueado}
+                onClick={() => { onChange(n); setOpen(false); }}
+                className={`w-full text-left px-3 py-2 text-sm flex items-center justify-between gap-2 ${
+                  e.tipo === 'reservado' ? 'bg-blue-50 text-blue-700 cursor-not-allowed'
+                  : e.tipo === 'ocupado' ? 'bg-green-50 text-green-700 hover:bg-green-100'
+                  : 'text-gray-700 hover:bg-gray-50'} ${n === value ? 'font-bold' : ''}`}>
+                <span>{n === value ? '✓ ' : ''}Lounge {n}</span>
+                {e.rotulo && <span className="text-[10px] font-semibold truncate max-w-[55%]">{e.rotulo}</span>}
+              </button>
+            );
+          })}
+          <p className="px-3 pt-1 pb-1.5 text-[10px] text-gray-400 border-t border-gray-100 mt-1">
+            <span className="text-green-600 font-semibold">Verde</span>: ocupado agora · <span className="text-blue-600 font-semibold">Azul</span>: já reservado na data
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Modal de nova reserva ─────────────────────────────────────────────────────
 function ReservaModal({ onClose, onSave }: {
   onClose: () => void;
@@ -436,12 +509,7 @@ function ReservaModal({ onClose, onSave }: {
         <div className="flex gap-2">
           <div className="flex-1 flex flex-col gap-1">
             <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Lounge</label>
-            <select value={loungeNum} onChange={e => setLoungeNum(Number(e.target.value))}
-              className="rounded-xl border border-gray-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-gray-300">
-              {Array.from({ length: SPACE_CONFIGS.lounge.count }, (_, i) => (
-                <option key={i} value={501 + i}>Lounge {501 + i}</option>
-              ))}
-            </select>
+            <LoungeSelect value={loungeNum} onChange={setLoungeNum} data={data} />
           </div>
           <div className="flex-1 flex flex-col gap-1">
             <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Data</label>
@@ -497,12 +565,7 @@ function ReservaEditForm({ r, onSaved, onClose }: {
       <div className="flex gap-2 mb-1">
         <div className="flex-1 flex flex-col gap-1">
           <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Lounge</label>
-          <select value={lounge} onChange={e => setLounge(Number(e.target.value))}
-            className="rounded-xl border border-gray-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-gray-300">
-            {Array.from({ length: SPACE_CONFIGS.lounge.count }, (_, i) => (
-              <option key={i} value={501 + i}>Lounge {501 + i}</option>
-            ))}
-          </select>
+          <LoungeSelect value={lounge} onChange={setLounge} data={data} ignoreId={r.id} />
         </div>
         <div className="flex-1 flex flex-col gap-1">
           <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Data</label>
