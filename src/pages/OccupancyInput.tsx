@@ -86,11 +86,25 @@ async function saveOcc(state: OccupancyState) {
   });
 }
 
-async function upsertReserva(reserva: LoungeReserva) {
-  await fetch(`/api/ocupacao?action=reservas&data=${reserva.data}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ reserva }),
-  });
+type ConflitoReserva = { nome: string; data: string; loungeIdx: number };
+async function upsertReserva(reserva: LoungeReserva): Promise<{ ok: boolean; conflito?: ConflitoReserva }> {
+  try {
+    const r = await fetch(`/api/ocupacao?action=reservas&data=${reserva.data}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reserva }),
+    });
+    if (r.status === 409) {
+      const j = await r.json().catch(() => ({})) as any;
+      return { ok: false, conflito: j?.existente };
+    }
+    return { ok: r.ok };
+  } catch { return { ok: false }; }
+}
+
+const fmtDataBR = (iso: string) => iso.split('-').reverse().join('/');
+function avisoConflito(c: ConflitoReserva | undefined, loungeNum: number, data: string) {
+  const quem = c?.nome ? ` (${c.nome})` : '';
+  alert(`Não foi possível salvar.\n\nO Lounge ${c ? 501 + c.loungeIdx : loungeNum} já tem uma reserva em ${fmtDataBR(c?.data ?? data)}${quem}.\n\nPara reservar de novo, cancele a reserva existente.`);
 }
 
 async function fetchReservas(data: string): Promise<LoungeReserva[]> {
@@ -399,7 +413,13 @@ function ReservaModal({ onClose, onSave }: {
       id: uuid(), loungeIdx: loungeNum - 501, data,
       info, status: 'reserva', criadaEm: Date.now(),
     };
-    await upsertReserva(reserva);
+    const res = await upsertReserva(reserva);
+    if (!res.ok) {
+      setSaving(false);
+      if (res.conflito) avisoConflito(res.conflito, loungeNum, data);
+      else alert('Não foi possível salvar a reserva. Tente de novo.');
+      return;
+    }
     onSave(reserva);
     onClose();
   }
@@ -442,13 +462,78 @@ function ReservaModal({ onClose, onSave }: {
   );
 }
 
+// ── Formulário de edição de reserva (hoje e futuras) ───────────────────────────
+function ReservaEditForm({ r, onSaved, onClose }: {
+  r: LoungeReserva;
+  onSaved: (updated: LoungeReserva) => void;
+  onClose: () => void;
+}) {
+  const hoje = todayBRT();
+  const [info,   setInfo]   = useState<LoungeInfo>({ ...r.info });
+  const [data,   setData]   = useState(r.data);
+  const [lounge, setLounge] = useState(501 + r.loungeIdx);
+  const [saving, setSaving] = useState(false);
+
+  async function salvar() {
+    if (!info.nome.trim()) return alert('Informe o nome do cliente.');
+    setSaving(true);
+    const updated: LoungeReserva = { ...r, loungeIdx: lounge - 501, data, info };
+    const res = await upsertReserva(updated);
+    if (!res.ok) {
+      setSaving(false);
+      if (res.conflito) avisoConflito(res.conflito, lounge, data);
+      else alert('Não foi possível salvar a reserva. Tente de novo.');
+      return;
+    }
+    // mudou de data: cancela a entrada antiga no dia original (mesmo dia = mesmo registro, já atualizado)
+    if (r.data !== data) await upsertReserva({ ...r, status: 'cancelada' });
+    setSaving(false);
+    onSaved(updated);
+  }
+
+  return (
+    <>
+      <p className="text-xs font-bold text-gray-500 mb-1">Editando reserva</p>
+      <div className="flex gap-2 mb-1">
+        <div className="flex-1 flex flex-col gap-1">
+          <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Lounge</label>
+          <select value={lounge} onChange={e => setLounge(Number(e.target.value))}
+            className="rounded-xl border border-gray-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-gray-300">
+            {Array.from({ length: SPACE_CONFIGS.lounge.count }, (_, i) => (
+              <option key={i} value={501 + i}>Lounge {501 + i}</option>
+            ))}
+          </select>
+        </div>
+        <div className="flex-1 flex flex-col gap-1">
+          <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Data</label>
+          <input type="date" value={data} min={hoje} onChange={e => setData(e.target.value)}
+            className="rounded-xl border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300" />
+        </div>
+      </div>
+      <LoungeInfoForm info={info} onChange={setInfo} />
+      <div className="flex gap-2 pt-1">
+        <button onClick={salvar} disabled={saving}
+          className="flex-1 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold active:bg-blue-700 disabled:opacity-50">
+          {saving ? 'Salvando…' : '✓ Salvar'}
+        </button>
+        <button onClick={onClose}
+          className="px-4 py-2 rounded-xl border border-gray-200 text-gray-500 text-xs font-semibold active:bg-gray-50">
+          Cancelar
+        </button>
+      </div>
+    </>
+  );
+}
+
 // ── Modal para gerenciar reservas do dia ──────────────────────────────────────
-function ReservasModal({ reservas, onClose, onUpdate }: {
+function ReservasModal({ reservas, onClose, onUpdate, editarId }: {
   reservas: LoungeReserva[];
   onClose: () => void;
   onUpdate: (r: LoungeReserva) => void;
+  editarId?: string | null;
 }) {
   const ativas = reservas.filter(r => r.status === 'reserva' || r.status === 'confirmada');
+  const [editingId, setEditingId] = useState<string | null>(editarId ?? null);
 
   async function changeStatus(reserva: LoungeReserva, status: LoungeReserva['status']) {
     const updated = { ...reserva, status };
@@ -469,6 +554,10 @@ function ReservasModal({ reservas, onClose, onUpdate }: {
           <p className="text-sm text-gray-400 text-center py-4">Nenhuma reserva ativa para hoje</p>
         ) : ativas.map(r => (
           <div key={r.id} className="border border-blue-200 rounded-2xl p-3 flex flex-col gap-2">
+            {editingId === r.id ? (
+              <ReservaEditForm r={r} onClose={() => setEditingId(null)}
+                onSaved={u => { setEditingId(null); onUpdate(u); }} />
+            ) : (<>
             <div className="flex items-center justify-between">
               <span className="text-sm font-bold text-gray-800">Lounge {501 + r.loungeIdx}</span>
               <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${r.status === 'confirmada' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>
@@ -494,6 +583,11 @@ function ReservasModal({ reservas, onClose, onUpdate }: {
                 ✕
               </button>
             </div>
+            <button onClick={() => setEditingId(r.id)}
+              className="w-full py-1.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-semibold active:bg-gray-200">
+              ✏️ Editar reserva
+            </button>
+            </>)}
           </div>
         ))}
       </div>
@@ -502,17 +596,14 @@ function ReservasModal({ reservas, onClose, onUpdate }: {
 }
 
 // ── Modal de reservas futuras ─────────────────────────────────────────────────
-function ProximasModal({ onClose, onCancel }: {
+function ProximasModal({ onClose, onCancel, onEdit }: {
   onClose: () => void;
   onCancel: (id: string, data: string) => void;
+  onEdit: (r: LoungeReserva) => void;
 }) {
   const [items,     setItems]     = useState<LoungeReserva[]>([]);
   const [loading,   setLoading]   = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editInfo,  setEditInfo]  = useState<LoungeInfo | null>(null);
-  const [editData,  setEditData]  = useState('');
-  const [editLounge, setEditLounge] = useState(501);
-  const [saving,    setSaving]    = useState(false);
   const hoje = todayBRT();
 
   useEffect(() => {
@@ -541,34 +632,12 @@ function ProximasModal({ onClose, onCancel }: {
     setItems(prev => prev.filter(x => x.id !== r.id));
   }
 
-  function startEdit(r: LoungeReserva) {
-    setEditingId(r.id);
-    setEditInfo({ ...r.info });
-    setEditData(r.data);
-    setEditLounge(501 + r.loungeIdx);
-  }
-
-  async function salvarEdicao(r: LoungeReserva) {
-    if (!editInfo) return;
-    if (!editInfo.nome.trim()) return alert('Informe o nome do cliente.');
-    setSaving(true);
-    const updated: LoungeReserva = {
-      ...r,
-      loungeIdx: editLounge - 501,
-      data: editData,
-      info: editInfo,
-    };
-    await upsertReserva(updated);
-    // se o lounge ou data mudou, cancela a antiga entrada no dia original
-    if (r.data !== editData || r.loungeIdx !== updated.loungeIdx) {
-      await upsertReserva({ ...r, status: 'cancelada' });
-    }
+  function aposEditar(r: LoungeReserva, updated: LoungeReserva) {
     setItems(prev => prev.map(x => x.id === r.id ? updated : x).filter(
       x => x.data > hoje && (x.status === 'reserva' || x.status === 'confirmada')
     ).sort((a, b) => a.data.localeCompare(b.data)));
     setEditingId(null);
-    setEditInfo(null);
-    setSaving(false);
+    onEdit(updated);
   }
 
   function fmtData(iso: string) {
@@ -598,39 +667,8 @@ function ProximasModal({ onClose, onCancel }: {
             <p className="text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-2">{fmtData(data)}</p>
             {rs.map(r => (
               <div key={r.id} className="border border-purple-200 rounded-2xl p-3 flex flex-col gap-1.5 mb-2">
-                {editingId === r.id && editInfo ? (
-                  /* ── Modo edição ── */
-                  <>
-                    <p className="text-xs font-bold text-gray-500 mb-1">Editando reserva</p>
-                    <div className="flex gap-2 mb-1">
-                      <div className="flex-1 flex flex-col gap-1">
-                        <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Lounge</label>
-                        <select value={editLounge} onChange={e => setEditLounge(Number(e.target.value))}
-                          className="rounded-xl border border-gray-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-gray-300">
-                          {Array.from({ length: SPACE_CONFIGS.lounge.count }, (_, i) => (
-                            <option key={i} value={501 + i}>Lounge {501 + i}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="flex-1 flex flex-col gap-1">
-                        <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Data</label>
-                        <input type="date" value={editData} min={hoje}
-                          onChange={e => setEditData(e.target.value)}
-                          className="rounded-xl border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300" />
-                      </div>
-                    </div>
-                    <LoungeInfoForm info={editInfo} onChange={setEditInfo} />
-                    <div className="flex gap-2 pt-1">
-                      <button onClick={() => salvarEdicao(r)} disabled={saving}
-                        className="flex-1 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold active:bg-blue-700 disabled:opacity-50">
-                        {saving ? 'Salvando…' : '✓ Salvar'}
-                      </button>
-                      <button onClick={() => setEditingId(null)}
-                        className="px-4 py-2 rounded-xl border border-gray-200 text-gray-500 text-xs font-semibold active:bg-gray-50">
-                        Cancelar
-                      </button>
-                    </div>
-                  </>
+                {editingId === r.id ? (
+                  <ReservaEditForm r={r} onClose={() => setEditingId(null)} onSaved={u => aposEditar(r, u)} />
                 ) : (
                   /* ── Modo visualização ── */
                   <>
@@ -645,7 +683,7 @@ function ProximasModal({ onClose, onCancel }: {
                     {r.info.parceiro && <p className="text-xs text-gray-400">Parceiro: {r.info.parceiro}</p>}
                     {r.info.obs      && <p className="text-xs text-gray-400 italic">"{r.info.obs}"</p>}
                     <div className="flex gap-2 mt-1">
-                      <button onClick={() => startEdit(r)}
+                      <button onClick={() => setEditingId(r.id)}
                         className="flex-1 py-1.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-semibold active:bg-gray-200">
                         ✏️ Editar
                       </button>
@@ -666,11 +704,12 @@ function ProximasModal({ onClose, onCancel }: {
 }
 
 // ── Grade dos lounges ─────────────────────────────────────────────────────────
-function LoungeGrid({ occ, reservas, update, onReservaUpdate }: {
+function LoungeGrid({ occ, reservas, update, onReservaUpdate, onEditarReserva }: {
   occ: OccupancyState;
   reservas: LoungeReserva[];
   update: (s: OccupancyState) => void;
   onReservaUpdate: (r: LoungeReserva) => void;
+  onEditarReserva: (r: LoungeReserva) => void;
 }) {
   const [editing, setEditing] = useState<number | null>(null);
   const [moveOrigem, setMoveOrigem] = useState<number | null>(null);
@@ -692,6 +731,12 @@ function LoungeGrid({ occ, reservas, update, onReservaUpdate }: {
   function executarMove(ori: number, dest: number) {
     const oriNum  = SPACE_CONFIGS.lounge.start + ori;
     const destNum = SPACE_CONFIGS.lounge.start + dest;
+    const reservaNaOrigem = reservas.find(r => r.loungeIdx === ori && (r.status === 'reserva' || r.status === 'confirmada'));
+    const reservaNoDestino = reservas.find(r => r.loungeIdx === dest && (r.status === 'reserva' || r.status === 'confirmada'));
+    if (reservaNaOrigem && reservaNoDestino) {
+      window.alert(`O Lounge ${destNum} já tem uma reserva (${reservaNoDestino.info.nome || 'sem nome'}).\n\nCancele a reserva do destino antes de mover.`);
+      return;
+    }
     const destOcup = occ.lounges[dest] > 0 || reservas.some(r => r.loungeIdx === dest && (r.status === 'reserva' || r.status === 'confirmada'));
     const msg = destOcup
       ? `Mover Lounge ${oriNum} → ${destNum}?\n\nATENÇÃO: o destino já tem dados. Serão substituídos.`
@@ -812,6 +857,11 @@ function LoungeGrid({ occ, reservas, update, onReservaUpdate }: {
             onClick={() => { handleChegou(reservaPreview); setReservaPreview(null); }}
             className="w-full py-2.5 rounded-xl bg-gray-900 text-white text-sm font-semibold active:bg-gray-700">
             ✓ Confirmar chegada
+          </button>
+          <button
+            onClick={() => { onEditarReserva(reservaPreview); setReservaPreview(null); }}
+            className="w-full py-2 rounded-xl bg-white border border-blue-200 text-blue-700 text-xs font-semibold active:bg-blue-100">
+            ✏️ Editar reserva
           </button>
         </div>
       )}
@@ -1201,6 +1251,7 @@ export function OccupancyInput() {
   const [showReservaModal,   setShowReservaModal]   = useState(false);
   const [showReservasModal,  setShowReservasModal]  = useState(false);
   const [showProximasModal,  setShowProximasModal]  = useState(false);
+  const [editarReservaId,    setEditarReservaId]    = useState<string | null>(null);
   const [alertaReservas, setAlertaReservas] = useState(false);
 
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1407,6 +1458,7 @@ export function OccupancyInput() {
             occ={occ} reservas={reservasAtivas}
             update={update}
             onReservaUpdate={r => setReservas(prev => prev.map(x => x.id === r.id ? r : x))}
+            onEditarReserva={r => { setEditarReservaId(r.id); setShowReservasModal(true); }}
           />
 
         </div>
@@ -1450,10 +1502,16 @@ export function OccupancyInput() {
       </div>
 
       {showReservaModal   && <ReservaModal  onClose={() => setShowReservaModal(false)}  onSave={r => setReservas(prev => [...prev, r])} />}
-      {showReservasModal  && <ReservasModal reservas={reservasAtivas} onClose={() => setShowReservasModal(false)}
-        onUpdate={r => setReservas(prev => prev.map(x => x.id === r.id ? r : x))} />}
+      {showReservasModal  && <ReservasModal reservas={reservasAtivas} editarId={editarReservaId}
+        onClose={() => { setShowReservasModal(false); setEditarReservaId(null); }}
+        onUpdate={r => setReservas(prev => r.data === todayBRT()
+          ? prev.map(x => x.id === r.id ? r : x)
+          : prev.filter(x => x.id !== r.id))} />}
       {showProximasModal  && <ProximasModal onClose={() => setShowProximasModal(false)}
-        onCancel={(id, _data) => setReservas(prev => prev.map(x => x.id === id ? { ...x, status: 'cancelada' } : x))} />}
+        onCancel={(id, _data) => setReservas(prev => prev.map(x => x.id === id ? { ...x, status: 'cancelada' } : x))}
+        onEdit={u => setReservas(prev => u.data === todayBRT()
+          ? (prev.some(x => x.id === u.id) ? prev.map(x => x.id === u.id ? u : x) : [...prev, u])
+          : prev.filter(x => x.id !== u.id))} />}
     </div>
   );
 }

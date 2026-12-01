@@ -90,6 +90,11 @@ export default async function handler(req: any, res: any) {
         criadaEm:  raw.criadaEm || Date.now(),
       };
       const reservas: any[] = (await kvGet(key)) ?? [];
+      // Não permite sobrepor: outro lounge reservado/confirmado na mesma data só depois de cancelar
+      if (reserva.status === 'reserva' || reserva.status === 'confirmada') {
+        const outra = reservas.find((r: any) => r.id !== reserva.id && r.loungeIdx === reserva.loungeIdx && (r.status === 'reserva' || r.status === 'confirmada'));
+        if (outra) return res.status(409).json({ error: 'conflito', existente: { id: outra.id, nome: outra.info?.nome ?? '', loungeIdx: outra.loungeIdx, data: outra.data } });
+      }
       const idx = reservas.findIndex((r: any) => r.id === reserva.id);
       if (idx >= 0) reservas[idx] = reserva; else reservas.push(reserva);
       await kvSet(key, reservas);
