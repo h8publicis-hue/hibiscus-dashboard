@@ -50,6 +50,7 @@ function sanitizeInfo(raw: any) {
     codParceiro: String(raw.codParceiro ?? '').slice(0, 50),
     obs:         String(raw.obs         ?? '').slice(0, 500),
     transferido: Boolean(raw.transferido),
+    chd:         clamp(raw.chd,     0, 9999),
     chdFree:     clamp(raw.chdFree, 0, 9999),
     ctz:         clamp(raw.ctz,     0, 9999),
   };
@@ -183,10 +184,12 @@ export default async function handler(req: any, res: any) {
       colaboradores: clamp(d.colaboradores, 0, 999),
       loungeObs:     Array(19).fill('').map((_: unknown, i: number) => String(obs[i] ?? '').slice(0, 200)),
       loungeData:    Array(19).fill(null).map((_: unknown, i: number) => sanitizeInfo(ld[i])),
+      beachChd:      clamp(d.beachChd,      0, 9999),
       beachChdFree:  clamp(d.beachChdFree,  0, 9999),
       beachCtz:      clamp(d.beachCtz,      0, 9999),
       beachAlmoco:   clamp(d.beachAlmoco,   0, 9999),
       beachCondo:    clamp(d.beachCondo,    0, 9999),
+      loungeChd:     clamp(d.loungeChd,     0, 9999),
       loungeChdFree: clamp(d.loungeChdFree, 0, 9999),
       loungeCtz:     clamp(d.loungeCtz,     0, 9999),
     };

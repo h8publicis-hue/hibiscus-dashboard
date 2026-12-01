@@ -80,6 +80,7 @@ export default async function handler(req: any, res: any) {
         loungeData: Array(19).fill(null).map(emptyInfo),
         beachCondo: 0,
         beachChdFree: 0,
+        beachChd: 0,
         beachCtz: 0,
         beachAlmoco: 0,
       };

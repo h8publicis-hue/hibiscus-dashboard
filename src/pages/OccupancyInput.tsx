@@ -49,8 +49,8 @@ const DEFAULT: OccupancyState = {
   prime: 0, parceiros: 0, colaboradores: 0,
   loungeObs: Array(SPACE_CONFIGS.lounge.count).fill(''),
   loungeData: Array(SPACE_CONFIGS.lounge.count).fill(null).map(emptyInfo),
-  beachChdFree: 0, beachCtz: 0, beachAlmoco: 0, beachCondo: 0,
-  loungeChdFree: 0, loungeCtz: 0,
+  beachChdFree: 0, beachChd: 0, beachCtz: 0, beachAlmoco: 0, beachCondo: 0,
+  loungeChdFree: 0, loungeChd: 0, loungeCtz: 0,
 };
 
 function clamp(n: number, min: number, max: number) { return Math.min(max, Math.max(min, n)); }
@@ -70,10 +70,12 @@ async function fetchOcc(): Promise<OccupancyState & { reservasHoje?: LoungeReser
       loungeData:    Array(SPACE_CONFIGS.lounge.count).fill(null).map((_, i) => d.loungeData?.[i] ?? emptyInfo()),
       reservasHoje:  Array.isArray(d.reservasHoje) ? d.reservasHoje : [],
       beachChdFree:  d.beachChdFree  ?? 0,
+      beachChd:      d.beachChd      ?? 0,
       beachCtz:      d.beachCtz      ?? 0,
       beachAlmoco:   d.beachAlmoco   ?? 0,
       beachCondo:    d.beachCondo    ?? 0,
       loungeChdFree: d.loungeChdFree ?? 0,
+      loungeChd:     d.loungeChd     ?? 0,
       loungeCtz:     d.loungeCtz     ?? 0,
     };
   } catch { return { ...DEFAULT, reservasHoje: [] }; }
@@ -321,6 +323,16 @@ function LoungeModal({ idx, value, info: infoInit, currentBeach, max, onClose, o
 
             {/* Categorias do lounge — linked ao contador principal */}
             <div className="grid grid-cols-2 gap-3 pt-1">
+              <div className="bg-gray-50 rounded-xl p-3 flex flex-col gap-1.5">
+                <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide text-center">CHD</p>
+                <div className="flex items-center justify-center gap-3">
+                  <button className="w-8 h-8 rounded-xl bg-white border border-gray-200 text-gray-600 text-lg active:bg-gray-100 select-none"
+                    onPointerDown={e => { e.preventDefault(); setInfo(i => { const cur = i.chd ?? 0; if (cur <= 0) return i; setQty(q => clamp(q - 1, 0, max)); return { ...i, chd: cur - 1 }; }); }}>−</button>
+                  <span className="text-xl font-bold text-gray-900 w-6 text-center">{info.chd ?? 0}</span>
+                  <button className="w-8 h-8 rounded-xl bg-white border border-gray-200 text-gray-600 text-lg active:bg-gray-100 select-none"
+                    onPointerDown={e => { e.preventDefault(); setQty(q => clamp(q + 1, 0, max)); setInfo(i => ({ ...i, chd: (i.chd ?? 0) + 1 })); }}>+</button>
+                </div>
+              </div>
               <div className="bg-gray-50 rounded-xl p-3 flex flex-col gap-1.5">
                 <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wide text-center">CHD FREE</p>
                 <div className="flex items-center justify-center gap-3">
@@ -992,9 +1004,10 @@ function LoungeGrid({ occ, reservas, update, onReservaUpdate, onEditarReserva }:
             lounges[editing]    = novoLounge;
             loungeData[editing] = novoLounge === 0 ? emptyInfo() : novaInfo;
             loungeObs[editing]  = novoLounge === 0 ? '' : novaInfo.obs;
+            const loungeChd     = loungeData.reduce((s, d) => s + (d?.chd     ?? 0), 0);
             const loungeChdFree = loungeData.reduce((s, d) => s + (d?.chdFree ?? 0), 0);
             const loungeCtz     = loungeData.reduce((s, d) => s + (d?.ctz     ?? 0), 0);
-            update({ ...occ, lounges, loungeData, loungeObs, beach: novoBeach, loungeChdFree, loungeCtz });
+            update({ ...occ, lounges, loungeData, loungeObs, beach: novoBeach, loungeChd, loungeChdFree, loungeCtz });
             setEditing(null);
           }}
         />
@@ -1078,14 +1091,16 @@ async function gerarPDF(occ: OccupancyState, reservas: LoungeReserva[], dataRef?
     { label: 'Lounge Pax',     val: String(totalLounges) },
     { label: 'Parceiros',      val: String(occ.parceiros) },
     { label: 'Reservas',       val: String(resAtivas) },
+    { label: 'CHD Beach',      val: String(occ.beachChd ?? 0) },
+    { label: 'CHD Lounge',     val: String(occ.loungeChd ?? 0) },
     { label: 'CHD FREE Beach', val: String(occ.beachChdFree ?? 0) },
+    { label: 'CHD FREE Lge',   val: String(occ.loungeChdFree ?? 0) },
     { label: 'CTZ Beach',      val: String(occ.beachCtz ?? 0) },
+    { label: 'CTZ Lounge',     val: String(occ.loungeCtz ?? 0) },
     { label: 'Almoco Beach',   val: String(occ.beachAlmoco ?? 0) },
     { label: 'Cond Beach',     val: String(occ.beachCondo ?? 0) },
-    { label: 'CHD FREE Lge',   val: String(occ.loungeChdFree ?? 0) },
-    { label: 'CTZ Lounge',     val: String(occ.loungeCtz ?? 0) },
   ];
-  const cols5 = 5, cardW5 = (CW - 4 * 2) / cols5, cardH5 = 13;
+  const cols5 = 6, cardW5 = (CW - (cols5 - 1) * 2) / cols5, cardH5 = 13;
   for (let row = 0; row < 2; row++) {
     for (let col = 0; col < cols5; col++) {
       const c = summaryCards[row * cols5 + col];
@@ -1130,13 +1145,14 @@ async function gerarPDF(occ: OccupancyState, reservas: LoungeReserva[], dataRef?
     const pax       = occ.lounges[i];
     const info      = occ.loungeData?.[i];
     const activeRes = reservas.filter(r => r.loungeIdx === i && (r.status === 'reserva' || r.status === 'confirmada'));
-    const hasData   = info && (info.nome || info.canal || info.veiculo || info.parceiro || info.telefone || info.obs || (info.chdFree ?? 0) > 0 || (info.ctz ?? 0) > 0);
+    const hasData   = info && (info.nome || info.canal || info.veiculo || info.parceiro || info.telefone || info.obs || (info.chd ?? 0) > 0 || (info.chdFree ?? 0) > 0 || (info.ctz ?? 0) > 0);
     const isReserva = activeRes.length > 0 && pax === 0;
     if (!isReserva && pax === 0 && !hasData) continue;
 
     const src    = isReserva ? activeRes[0].info : info;
     // badges CHD/CTZ inline na obs
     const badges: string[] = [];
+    if (!isReserva && (info?.chd     ?? 0) > 0) badges.push(`CHD: ${info!.chd}`);
     if (!isReserva && (info?.chdFree ?? 0) > 0) badges.push(`CHD FREE: ${info!.chdFree}`);
     if (!isReserva && (info?.ctz     ?? 0) > 0) badges.push(`CTZ: ${info!.ctz}`);
     const obsRaw   = [src?.obs || '', ...badges].filter(Boolean).join('  |  ');
@@ -1256,10 +1272,12 @@ function HistoricoBtn() {
         loungeObs:     Array(SPACE_CONFIGS.lounge.count).fill('').map((_: unknown, i: number) => hist.loungeObs?.[i] ?? ''),
         loungeData:    Array(SPACE_CONFIGS.lounge.count).fill(null).map((_: unknown, i: number) => hist.loungeData?.[i] ?? emptyInfo()),
         beachChdFree:  hist.beachChdFree  ?? 0,
+        beachChd:      hist.beachChd      ?? 0,
         beachCtz:      hist.beachCtz      ?? 0,
         beachAlmoco:   hist.beachAlmoco   ?? 0,
         beachCondo:    hist.beachCondo    ?? 0,
         loungeChdFree: hist.loungeChdFree ?? 0,
+        loungeChd:     hist.loungeChd     ?? 0,
         loungeCtz:     hist.loungeCtz     ?? 0,
       };
       const reservasHist: LoungeReserva[] = [];
@@ -1464,6 +1482,9 @@ export function OccupancyInput() {
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 flex flex-col gap-2">
           <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Categorias Beach</p>
           <div className="grid grid-cols-2 gap-3">
+            <MiniCounter label="CHD" value={occ.beachChd ?? 0}
+              onInc={() => update({ ...occRef.current, beachChd: (occRef.current.beachChd ?? 0) + 1, beach: clamp(occRef.current.beach + 1, 0, SPACE_CONFIGS.beach.max) })}
+              onDec={() => { const cur = occRef.current; if ((cur.beachChd ?? 0) <= 0) return; update({ ...cur, beachChd: cur.beachChd! - 1, beach: clamp(cur.beach - 1, 0, SPACE_CONFIGS.beach.max) }); }} />
             <MiniCounter label="CHD FREE" value={occ.beachChdFree ?? 0}
               onInc={() => update({ ...occRef.current, beachChdFree: (occRef.current.beachChdFree ?? 0) + 1, beach: clamp(occRef.current.beach + 1, 0, SPACE_CONFIGS.beach.max) })}
               onDec={() => { const cur = occRef.current; if ((cur.beachChdFree ?? 0) <= 0) return; update({ ...cur, beachChdFree: cur.beachChdFree! - 1, beach: clamp(cur.beach - 1, 0, SPACE_CONFIGS.beach.max) }); }} />
@@ -1548,8 +1569,8 @@ export function OccupancyInput() {
               prime: 0, parceiros: 0, colaboradores: occRef.current.colaboradores,
               loungeObs: Array(SPACE_CONFIGS.lounge.count).fill(''),
               loungeData: Array(SPACE_CONFIGS.lounge.count).fill(null).map(emptyInfo),
-              beachChdFree: 0, beachCtz: 0, beachAlmoco: 0, beachCondo: 0,
-              loungeChdFree: 0, loungeCtz: 0,
+              beachChdFree: 0, beachChd: 0, beachCtz: 0, beachAlmoco: 0, beachCondo: 0,
+              loungeChdFree: 0, loungeChd: 0, loungeCtz: 0,
             });
           }}
           className="w-full py-3 rounded-2xl border-2 border-dashed border-gray-200 text-sm text-gray-400 hover:border-red-300 hover:text-red-400 transition-colors"

@@ -202,13 +202,14 @@ export interface LoungeInfo {
   codParceiro: string;
   obs:         string;
   transferido: boolean;
+  chd?:        number;
   chdFree?:    number;
   ctz?:        number;
 }
 
 export const LOUNGE_INFO_EMPTY: LoungeInfo = {
   nome: '', telefone: '', canal: '', veiculo: '', parceiro: '', codParceiro: '', obs: '', transferido: false,
-  chdFree: 0, ctz: 0,
+  chd: 0, chdFree: 0, ctz: 0,
 };
 
 export interface LoungeReserva {
@@ -230,11 +231,13 @@ export interface OccupancyState {
   loungeData?: LoungeInfo[];
   reservasHoje?: LoungeReserva[];
   // categorias especiais Beach
+  beachChd?: number;
   beachChdFree?: number;
   beachCtz?: number;
   beachAlmoco?: number;
   beachCondo?: number;
   // categorias especiais Lounge
+  loungeChd?: number;
   loungeChdFree?: number;
   loungeCtz?: number;
 }
