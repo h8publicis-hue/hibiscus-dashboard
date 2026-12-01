@@ -444,7 +444,7 @@ function LoungeSelect({ value, onChange, data, ignoreId }: {
         <span className="text-gray-400 text-xs">▾</span>
       </button>
       {open && (
-        <div className="absolute z-20 left-0 right-0 mt-1 max-h-64 overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-lg py-1">
+        <div className="absolute z-20 left-0 w-72 max-w-[85vw] mt-1 max-h-64 overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-lg py-1">
           {Array.from({ length: SPACE_CONFIGS.lounge.count }, (_, i) => {
             const n = 501 + i, e = estado(i), bloqueado = e.tipo === 'reservado';
             return (
@@ -454,7 +454,7 @@ function LoungeSelect({ value, onChange, data, ignoreId }: {
                   e.tipo === 'reservado' ? 'bg-blue-50 text-blue-700 cursor-not-allowed'
                   : e.tipo === 'ocupado' ? 'bg-green-50 text-green-700 hover:bg-green-100'
                   : 'text-gray-700 hover:bg-gray-50'} ${n === value ? 'font-bold' : ''}`}>
-                <span>{n === value ? '✓ ' : ''}Lounge {n}</span>
+                <span className="whitespace-nowrap">{n === value ? '✓ ' : ''}Lounge {n}</span>
                 {e.rotulo && <span className="text-[10px] font-semibold truncate max-w-[55%]">{e.rotulo}</span>}
               </button>
             );
