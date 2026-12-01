@@ -202,6 +202,7 @@ export interface LoungeInfo {
   codParceiro: string;
   obs:         string;
   transferido: boolean;
+  transferidos?: number;   // pessoas transferidas do Beach para este lounge (acumulado do dia)
   chd?:        number;
   chdFree?:    number;
   ctz?:        number;
@@ -209,7 +210,7 @@ export interface LoungeInfo {
 
 export const LOUNGE_INFO_EMPTY: LoungeInfo = {
   nome: '', telefone: '', canal: '', veiculo: '', parceiro: '', codParceiro: '', obs: '', transferido: false,
-  chd: 0, chdFree: 0, ctz: 0,
+  transferidos: 0, chd: 0, chdFree: 0, ctz: 0,
 };
 
 export interface LoungeReserva {

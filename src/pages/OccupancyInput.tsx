@@ -287,7 +287,9 @@ function LoungeModal({ idx, value, info: infoInit, currentBeach, max, onClose, o
 
   function handleTransfer(isTransfer: boolean) {
     const novoBeach = isTransfer ? clamp(currentBeach - delta, 0, SPACE_CONFIGS.beach.max) : currentBeach;
-    onSave(qty, novoBeach, { ...info, transferido: isTransfer });
+    // Transferência já registrada permanece, mesmo que a entrada seguinte seja direta no lounge
+    const jaTransf = (info.transferidos ?? 0) + (isTransfer ? delta : 0);
+    onSave(qty, novoBeach, { ...info, transferido: isTransfer || !!info.transferido, transferidos: jaTransf });
     onClose();
   }
 
@@ -847,7 +849,7 @@ function LoungeGrid({ occ, reservas, update, onReservaUpdate, onEditarReserva }:
     const loungeData = [...(occ.loungeData ?? Array(SPACE_CONFIGS.lounge.count).fill(null).map(emptyInfo))];
     // Mantém o valor atual se já houver pessoas; caso contrário inicia com 1
     lounges[idx]    = clamp(Math.max(lounges[idx], 1), 0, SPACE_CONFIGS.lounge.max);
-    loungeData[idx] = { ...reserva.info, transferido: false };
+    loungeData[idx] = { ...reserva.info, transferido: !!loungeData[idx]?.transferido, transferidos: loungeData[idx]?.transferidos ?? 0 };
     update({ ...occ, lounges, loungeData });
     onReservaUpdate({ ...reserva, status: 'chegou' });
     upsertReserva({ ...reserva, status: 'chegou' });
@@ -1115,7 +1117,29 @@ async function gerarPDF(occ: OccupancyState, reservas: LoungeReserva[], dataRef?
       doc.text(c.val, cx + cardW5 / 2, cy + 10.5, { align: 'center' });
     }
   }
-  y += 2 * (cardH5 + 2) + 5;
+  y += 2 * (cardH5 + 2) + 3;
+
+  // ── Box: transferências do Beach para os lounges ───────────────────
+  const transf: { num: number; q: number }[] = [];
+  for (let i = 0; i < SPACE_CONFIGS.lounge.count; i++) {
+    const inf = occ.loungeData?.[i];
+    if (inf?.transferido) transf.push({ num: 501 + i, q: inf.transferidos ?? 0 });
+  }
+  const totalTransf = transf.reduce((a, t) => a + t.q, 0);
+  const transfTxt = transf.length === 0
+    ? 'Nenhuma transferência registrada no dia'
+    : transf.map(t => `Lounge ${t.num}: ${t.q > 0 ? t.q : 'qtde não registrada'}`).join('   ·   ');
+  doc.setFontSize(7.5);
+  const transfLines = doc.splitTextToSize(transfTxt, CW - 8) as string[];
+  const boxH = 8 + transfLines.length * 4 + 2;
+  doc.setFillColor(...hex('#fff7ed'));
+  doc.setDrawColor(...hex('#fdba74'));
+  doc.roundedRect(ML, y, CW, boxH, 1.5, 1.5, 'FD');
+  doc.setFontSize(7.5); doc.setFont('helvetica', 'bold'); doc.setTextColor(...hex('#c2410c'));
+  doc.text(`Transferências do Beach para o Lounge${transf.length > 0 ? `  —  Total: ${totalTransf} pessoa${totalTransf === 1 ? '' : 's'}` : ''}`, ML + 4, y + 5);
+  doc.setFont('helvetica', 'normal'); doc.setTextColor(...hex('#374151'));
+  transfLines.forEach((ln, k) => doc.text(ln, ML + 4, y + 9.5 + k * 4));
+  y += boxH + 4;
 
   // ── Tabela (somente lounges com dados ou reserva) ──────────────────
   const tCols = [
@@ -1162,7 +1186,7 @@ async function gerarPDF(occ: OccupancyState, reservas: LoungeReserva[], dataRef?
     const nomeSubLines: string[] = [];
     if (src?.telefone) nomeSubLines.push(src.telefone);
     if (src?.parceiro) nomeSubLines.push(`Parceiro: ${src.parceiro}`);
-    if (!isReserva && info?.transferido) nomeSubLines.push('Transf. Beach');
+    if (!isReserva && info?.transferido) nomeSubLines.push((info.transferidos ?? 0) > 0 ? `Transf. Beach: ${info.transferidos}` : 'Transf. Beach');
     const nomeRowLines = 1 + nomeSubLines.length;
     const rowH  = Math.max(nomeRowLines * lineH + padV * 2, obsLines.length * lineH + padV * 2);
 
@@ -1195,7 +1219,7 @@ async function gerarPDF(occ: OccupancyState, reservas: LoungeReserva[], dataRef?
     doc.setFont('helvetica', 'normal');
     doc.text(nomeLines2[0] || '', cx2 + 2, midY);
     nomeSubLines.forEach((sub, si) => {
-      const isTransf = sub === 'Transf. Beach';
+      const isTransf = sub.startsWith('Transf. Beach');
       doc.setFontSize(6);
       doc.setFont('helvetica', isTransf ? 'bold' : 'normal');
       doc.setTextColor(...hex(isTransf ? '#ea580c' : '#6b7280'));
