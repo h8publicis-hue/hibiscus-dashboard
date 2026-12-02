@@ -135,6 +135,19 @@ export function Quadro() {
           ))}
         </section>
 
+        <section className="rounded-xl border border-slate-200 p-3 space-y-2 md:col-span-2">
+          <h2 className="font-semibold">Feriados e datas especiais <span className="text-xs font-normal text-slate-500">(os nacionais já entram sozinhos)</span></h2>
+          {(q.feriados ?? []).map(f => (
+            <div key={f.id} className="flex gap-2 items-center flex-wrap">
+              <input type="date" className={`${inp} !w-40`} value={f.data} onChange={e => edit(c => ({ ...c, feriados: c.feriados.map(x => x.id === f.id ? { ...x, data: e.target.value } : x) }))} />
+              <input className={`${inp} !w-64`} value={f.nome} maxLength={40} placeholder="Ex.: Aniversário da cidade" onChange={e => edit(c => ({ ...c, feriados: c.feriados.map(x => x.id === f.id ? { ...x, nome: e.target.value } : x) }))} />
+              <label className="flex items-center gap-1 text-sm text-slate-600"><input type="checkbox" checked={f.anual} onChange={e => edit(c => ({ ...c, feriados: c.feriados.map(x => x.id === f.id ? { ...x, anual: e.target.checked } : x) }))} /> Repete todo ano</label>
+              <button onClick={() => edit(c => ({ ...c, feriados: c.feriados.filter(x => x.id !== f.id) }))} aria-label="Remover" className="text-rose-600"><Trash2 size={16} /></button>
+            </div>
+          ))}
+          <button onClick={() => edit(c => ({ ...c, feriados: [...(c.feriados ?? []), { id: uid(), data: hojeBRT(), nome: '', anual: true }] }))} className="flex items-center gap-1 text-sm text-indigo-700"><Plus size={14} /> Adicionar feriado</button>
+        </section>
+
         <section className="rounded-xl border border-slate-200 p-3 space-y-3 md:col-span-2">
           <h2 className="font-semibold">Tarifas</h2>
           <div className="grid gap-4 md:grid-cols-2">

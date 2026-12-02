@@ -215,6 +215,9 @@ export default async function handler(req: any, res: any) {
         dias,
         importante: (Array.isArray(q.importante) ? q.importante : []).slice(0, 12)
           .map((i: any) => ({ id: s(i?.id, 40), texto: s(i?.texto, 400) })).filter((i: any) => i.texto),
+        feriados: (Array.isArray(q.feriados) ? q.feriados : []).slice(0, 60)
+          .map((f: any) => ({ id: s(f?.id, 40), data: s(f?.data, 10), nome: s(f?.nome, 40), anual: !!f?.anual }))
+          .filter((f: any) => /^\d{4}-\d{2}-\d{2}$/.test(f.data) && f.nome),
         kpis: (Array.isArray(q.kpis) ? q.kpis : []).slice(0, 4).map((b: any) => ({
           nome: s(b?.nome, 40),
           linhas: (Array.isArray(b?.linhas) ? b.linhas : []).slice(0, 12).map((l: any) => ({

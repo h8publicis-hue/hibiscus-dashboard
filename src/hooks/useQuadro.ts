@@ -7,8 +7,10 @@ export interface LinhaKpi { nome: string; semanal: number; mes: number; meta: nu
 export interface BlocoKpi { nome: string; linhas: LinhaKpi[] }
 export interface ItemTarifa { nome: string; cartao: string; pix: string }
 export interface GrupoTarifa { nome: string; de: string; ate: string; itens: ItemTarifa[] }
+export interface FeriadoManual { id: string; data: string; nome: string; anual: boolean }
 export interface Quadro {
   dias: Record<string, NotaDia[]>;
+  feriados: FeriadoManual[];
   importante: Importante[];
   kpis: BlocoKpi[];
   tarifas: GrupoTarifa[];
@@ -25,6 +27,7 @@ export const CORES_NOTA: { id: CorNota; label: string }[] = [
 
 export const QUADRO_VAZIO: Quadro = {
   dias: {},
+  feriados: [],
   importante: [],
   kpis: [
     { nome: 'Hibiscus', linhas: ['Paytour', 'Foto / Vídeos', 'Passeios', 'Massagens', 'Lounge'].map(nome => ({ nome, semanal: 0, mes: 0, meta: 0 })) },
@@ -41,6 +44,7 @@ const LS_KEY = 'hibiscus_quadro_v1';
 function normaliza(q: any): Quadro {
   return {
     dias: q?.dias && typeof q.dias === 'object' ? q.dias : {},
+    feriados: Array.isArray(q?.feriados) ? q.feriados : [],
     importante: Array.isArray(q?.importante) ? q.importante : [],
     kpis: Array.isArray(q?.kpis) && q.kpis.length ? q.kpis : QUADRO_VAZIO.kpis,
     tarifas: Array.isArray(q?.tarifas) && q.tarifas.length && q.tarifas.every((g: any) => Array.isArray(g?.itens)) ? q.tarifas : QUADRO_VAZIO.tarifas,

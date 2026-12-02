@@ -87,6 +87,10 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
   const semanas = Math.ceil((primeiro + total) / 7);
   const hoje = hojeBRT();
   const feriados = feriadosDoAno(ano);
+  for (const f of quadro.feriados ?? []) {
+    const k = f.anual ? `${ano}-${f.data.slice(5)}` : f.data;
+    feriados[k] = feriados[k] ? `${feriados[k]} · ${f.nome}` : f.nome;
+  }
   const base = grande ? 'clamp(11px, 1.05vw, 22px)' : '13px';
 
   return (
