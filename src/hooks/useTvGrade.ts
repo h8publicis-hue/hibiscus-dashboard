@@ -9,6 +9,7 @@ export const TELAS_TV: TelaTv[] = [
   { id: 'mapa',     nome: 'Mapa Beach · KDS', desc: 'Mapa de mesas em tela cheia',     src: '/mapa-kds' },
   { id: 'cozinha',  nome: 'Painel Cozinha',   desc: 'Ocupação para a cozinha',         src: '/cozinha' },
   { id: 'ocupacao', nome: 'Mapa de Ocupação', desc: 'Mesas e lounges (somente leitura)', src: '/mapa-ocupacao?t=@Hibiscus' },
+  { id: 'quadro',   nome: 'Quadro de Avisos', desc: 'Calendário, avisos, KPIs e tarifas', src: '/quadro-tv' },
 ];
 
 export const GRADE_PADRAO: ItemGrade[] = TELAS_TV.map(t => ({ id: t.id, ativo: t.id === 'overview', segundos: 60 }));

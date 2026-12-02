@@ -192,6 +192,50 @@ export default async function handler(req: any, res: any) {
     }
   }
 
+  // ── Quadro de Avisos (calendário, importante, KPIs, tarifas) ─────────────────
+  if (type === 'quadro') {
+    if (req.method === 'GET') {
+      const stored = await kvGet('dashboard:quadro');
+      return res.json({ quadro: stored ?? null });
+    }
+    if (req.method === 'POST') {
+      const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {};
+      const q = body.quadro ?? {};
+      const s = (v: unknown, n: number) => String(v ?? '').slice(0, n);
+      const num = (v: unknown) => Math.max(0, Number(v) || 0);
+      const dias: Record<string, any[]> = {};
+      for (const [k, v] of Object.entries(q.dias ?? {}).slice(0, 400)) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !Array.isArray(v)) continue;
+        const notas = (v as any[]).slice(0, 8)
+          .map(n => ({ id: s(n?.id, 40), texto: s(n?.texto, 200), cor: s(n?.cor, 12) || 'neutro' }))
+          .filter(n => n.texto);
+        if (notas.length) dias[k] = notas;
+      }
+      const clean = {
+        dias,
+        importante: (Array.isArray(q.importante) ? q.importante : []).slice(0, 12)
+          .map((i: any) => ({ id: s(i?.id, 40), texto: s(i?.texto, 400) })).filter((i: any) => i.texto),
+        kpis: (Array.isArray(q.kpis) ? q.kpis : []).slice(0, 4).map((b: any) => ({
+          nome: s(b?.nome, 40),
+          linhas: (Array.isArray(b?.linhas) ? b.linhas : []).slice(0, 12).map((l: any) => ({
+            nome: s(l?.nome, 40), semanal: num(l?.semanal), mes: num(l?.mes), meta: num(l?.meta),
+          })).filter((l: any) => l.nome),
+        })),
+        tarifas: (Array.isArray(q.tarifas) ? q.tarifas : []).slice(0, 4).map((g: any) => ({
+          nome: s(g?.nome, 40),
+          colunas: (Array.isArray(g?.colunas) ? g.colunas : []).slice(0, 3).map((c: unknown) => s(c, 20)),
+          faixas: (Array.isArray(g?.faixas) ? g.faixas : []).slice(0, 12).map((f: any) => ({
+            de: s(f?.de, 10), ate: s(f?.ate, 10),
+            valores: (Array.isArray(f?.valores) ? f.valores : []).slice(0, 3).map((v: unknown) => s(v, 12)),
+          })),
+        })),
+        atualizadoEm: Date.now(),
+      };
+      await kvSet('dashboard:quadro', clean);
+      return res.json({ ok: true, quadro: clean });
+    }
+  }
+
   // ── Metas ────────────────────────────────────────────────────────────────────
   if (req.method === 'GET') {
     const goals = await kvGet(KV_KEY);

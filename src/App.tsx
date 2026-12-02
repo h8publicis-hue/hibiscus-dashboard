@@ -79,6 +79,7 @@ import Ajuda             from './pages/Ajuda';
 import { Lider }         from './pages/Lider';
 import { EscalaPublica } from './pages/EscalaPublica';
 import { TvGrade } from './pages/TvGrade';
+import { Quadro, QuadroTv } from './pages/Quadro';
 import { GoalEditor } from './components/GoalEditor';
 import { BottomNav } from './components/BottomNav';
 import { Period, ApiStatus } from './types';
@@ -203,6 +204,7 @@ function Dashboard() {
                   <Route path="/fluxo"         element={<Fluxo />} />
                   <Route path="/chamadas"       element={<Chamadas />} />
                   <Route path="/refeicao/admin"   element={<RefeicaoAdmin />} />
+                  <Route path="/quadro"          element={<Quadro />} />
                   <Route path="/configuracoes"    element={<Configuracoes />} />
                   <Route path="/relatorio"        element={<Relatorio />} />
                   <Route path="/ajuda"            element={<Ajuda />} />
@@ -254,6 +256,7 @@ export default function App() {
         <Route path="/garcom"    element={<Garcom />} />
         <Route path="/mapa-kds"      element={<MapaKds />} />
         <Route path="/tv"            element={<TvGrade />} />
+        <Route path="/quadro-tv"     element={<QuadroTv />} />
         <Route path="/mapa-ocupacao" element={<MapaOcupacaoPublica />} />
         <Route path="/*"             element={<ProtectedDashboard />} />
       </Routes>

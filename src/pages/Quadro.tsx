@@ -1,0 +1,181 @@
+import { useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
+import { useQuadro, Quadro as QuadroT, CORES_NOTA, CorNota, NotaDia } from '../hooks/useQuadro';
+import { QuadroView, COR_NOTA_CLASSE, hojeBRT } from '../components/QuadroView';
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+const mover = (mes: string, d: number) => {
+  const [a, m] = mes.split('-').map(Number);
+  const x = new Date(a, m - 1 + d, 1);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`;
+};
+
+// Página pública para a TV (sem login): só exibe, atualiza sozinha
+export function QuadroTv() {
+  const { quadro } = useQuadro(30_000);
+  const [mes, setMes] = useState(hojeBRT().slice(0, 7));
+  useEffect(() => {
+    const id = setInterval(() => setMes(hojeBRT().slice(0, 7)), 5 * 60_000);
+    return () => clearInterval(id);
+  }, []);
+  return <div className="fixed inset-0 bg-white"><QuadroView quadro={quadro} mes={mes} grande /></div>;
+}
+
+const inp = 'border border-slate-300 rounded px-2 py-1 text-sm bg-white w-full';
+
+function EditorDia({ data, notas, onClose, onSave }: { data: string; notas: NotaDia[]; onClose: () => void; onSave: (n: NotaDia[]) => void }) {
+  const [lista, setLista] = useState<NotaDia[]>(notas);
+  const [d, m, a] = [data.slice(8), data.slice(5, 7), data.slice(0, 4)];
+  const set = (id: string, p: Partial<NotaDia>) => setLista(l => l.map(n => n.id === id ? { ...n, ...p } : n));
+  return (
+    <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white rounded-xl w-full max-w-md p-4 space-y-3 max-h-[90vh] overflow-auto" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between">
+          <h3 className="font-semibold">Anotações de {d}/{m}/{a}</h3>
+          <button onClick={onClose} aria-label="Fechar"><X size={18} /></button>
+        </div>
+        {lista.map(n => (
+          <div key={n.id} className="space-y-1">
+            <div className="flex gap-2">
+              <input className={inp} value={n.texto} maxLength={200} placeholder="Ex.: Folga Patty" onChange={e => set(n.id, { texto: e.target.value })} />
+              <button onClick={() => setLista(l => l.filter(x => x.id !== n.id))} aria-label="Remover" className="text-rose-600"><Trash2 size={16} /></button>
+            </div>
+            <div className="flex gap-1 flex-wrap">
+              {CORES_NOTA.map(c => (
+                <button key={c.id} type="button" onClick={() => set(n.id, { cor: c.id as CorNota })}
+                  className={`border rounded px-2 py-0.5 text-xs ${COR_NOTA_CLASSE[c.id]} ${n.cor === c.id ? 'ring-2 ring-indigo-500' : ''}`}>{c.label}</button>
+              ))}
+            </div>
+          </div>
+        ))}
+        {lista.length < 8 && (
+          <button onClick={() => setLista(l => [...l, { id: uid(), texto: '', cor: 'neutro' }])} className="flex items-center gap-1 text-sm text-indigo-700"><Plus size={14} /> Adicionar nota</button>
+        )}
+        <div className="flex justify-end gap-2 pt-2">
+          <button onClick={onClose} className="px-3 py-1.5 text-sm rounded border border-slate-300">Cancelar</button>
+          <button onClick={() => onSave(lista.filter(n => n.texto.trim()))} className="px-3 py-1.5 text-sm rounded bg-indigo-700 text-white">Salvar</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function Quadro() {
+  const { quadro, saving, salvar } = useQuadro(0); // sem polling: evita sobrescrever a edição
+  const [mes, setMes] = useState(hojeBRT().slice(0, 7));
+  const [dia, setDia] = useState<string | null>(null);
+  const [rascunho, setRascunho] = useState<QuadroT | null>(null);
+  const [msg, setMsg] = useState('');
+  const q = rascunho ?? quadro;
+
+  const gravar = async (next: QuadroT) => {
+    const ok = await salvar(next);
+    setMsg(ok ? 'Salvo' : 'Erro ao salvar — tente de novo');
+    setTimeout(() => setMsg(''), 2500);
+    return ok;
+  };
+
+  const salvarDia = async (notas: NotaDia[]) => {
+    const dias = { ...q.dias };
+    if (notas.length) dias[dia!] = notas; else delete dias[dia!];
+    setDia(null);
+    if (await gravar({ ...q, dias })) setRascunho(null);
+  };
+
+  const edit = (f: (c: QuadroT) => QuadroT) => setRascunho(f(JSON.parse(JSON.stringify(q))));
+  const salvarRascunho = async () => { if (rascunho && await gravar(rascunho)) setRascunho(null); };
+
+  return (
+    <div className="p-4 space-y-4 max-w-[1500px] mx-auto">
+      <div className="flex items-center gap-3 flex-wrap">
+        <h1 className="text-xl font-semibold">Quadro de avisos</h1>
+        <div className="flex items-center gap-1">
+          <button onClick={() => setMes(mover(mes, -1))} className="p-1 rounded border border-slate-300" aria-label="Mês anterior"><ChevronLeft size={16} /></button>
+          <button onClick={() => setMes(hojeBRT().slice(0, 7))} className="px-2 py-1 text-sm rounded border border-slate-300">Hoje</button>
+          <button onClick={() => setMes(mover(mes, 1))} className="p-1 rounded border border-slate-300" aria-label="Próximo mês"><ChevronRight size={16} /></button>
+        </div>
+        <span className="text-sm text-slate-500">Clique num dia para anotar. {saving ? 'Salvando…' : msg}</span>
+        <a href="/quadro-tv" target="_blank" rel="noreferrer" className="ml-auto text-sm text-indigo-700 underline">Abrir versão TV</a>
+      </div>
+
+      <div className="rounded-xl border border-slate-200 overflow-hidden" style={{ height: 'min(70vh, 720px)', minHeight: 480 }}>
+        <QuadroView quadro={quadro} mes={mes} onDiaClick={setDia} />
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <section className="rounded-xl border border-slate-200 p-3 space-y-2">
+          <h2 className="font-semibold">Importante</h2>
+          {q.importante.map(i => (
+            <div key={i.id} className="flex gap-2">
+              <input className={inp} value={i.texto} maxLength={400} onChange={e => edit(c => ({ ...c, importante: c.importante.map(x => x.id === i.id ? { ...x, texto: e.target.value } : x) }))} />
+              <button onClick={() => edit(c => ({ ...c, importante: c.importante.filter(x => x.id !== i.id) }))} aria-label="Remover" className="text-rose-600"><Trash2 size={16} /></button>
+            </div>
+          ))}
+          <button onClick={() => edit(c => ({ ...c, importante: [...c.importante, { id: uid(), texto: '' }] }))} className="flex items-center gap-1 text-sm text-indigo-700"><Plus size={14} /> Adicionar aviso</button>
+        </section>
+
+        <section className="rounded-xl border border-slate-200 p-3 space-y-3">
+          <h2 className="font-semibold">KPI Vendas</h2>
+          {q.kpis.map((b, bi) => (
+            <div key={b.nome}>
+              <p className="text-sm text-slate-600 mb-1">{b.nome}</p>
+              <div className="grid grid-cols-[1fr_repeat(3,minmax(0,5.5rem))] gap-1 text-xs text-slate-500">
+                <span /><span>Semanal</span><span>Mês</span><span>Meta</span>
+                {b.linhas.map((l, li) => (
+                  <div key={l.nome} className="contents">
+                    <span className="self-center text-sm text-slate-800">{l.nome}</span>
+                    {(['semanal', 'mes', 'meta'] as const).map(k => (
+                      <input key={k} type="number" min={0} className={inp} value={l[k] || ''} placeholder="0"
+                        onChange={e => edit(c => { c.kpis[bi].linhas[li][k] = Number(e.target.value) || 0; return c; })} />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </section>
+
+        <section className="rounded-xl border border-slate-200 p-3 space-y-3 md:col-span-2">
+          <h2 className="font-semibold">Tarifas</h2>
+          <div className="grid gap-4 md:grid-cols-2">
+            {q.tarifas.map((g, gi) => (
+              <div key={gi} className="space-y-1">
+                <input className={`${inp} font-medium`} value={g.nome} maxLength={40} onChange={e => edit(c => { c.tarifas[gi].nome = e.target.value; return c; })} />
+                <div className="grid grid-cols-[repeat(2,minmax(0,5rem))_repeat(2,minmax(0,1fr))_1.5rem] gap-1 text-xs text-slate-500 items-center">
+                  <span>De</span><span>Até</span>
+                  {g.colunas.slice(0, 2).map((c, ci) => (
+                    <input key={ci} className={inp} value={c} maxLength={20} onChange={e => edit(cc => { cc.tarifas[gi].colunas[ci] = e.target.value; return cc; })} />
+                  ))}
+                  <span />
+                  {g.faixas.map((f, fi) => (
+                    <div key={fi} className="contents">
+                      <input className={inp} value={f.de} maxLength={10} placeholder="02/12" onChange={e => edit(c => { c.tarifas[gi].faixas[fi].de = e.target.value; return c; })} />
+                      <input className={inp} value={f.ate} maxLength={10} placeholder="19/12" onChange={e => edit(c => { c.tarifas[gi].faixas[fi].ate = e.target.value; return c; })} />
+                      {[0, 1].map(vi => (
+                        <input key={vi} className={inp} value={f.valores[vi] ?? ''} maxLength={12} placeholder="598,00"
+                          onChange={e => edit(c => { const v = c.tarifas[gi].faixas[fi].valores; v[vi] = e.target.value; return c; })} />
+                      ))}
+                      <button onClick={() => edit(c => { c.tarifas[gi].faixas.splice(fi, 1); return c; })} aria-label="Remover" className="text-rose-600"><Trash2 size={14} /></button>
+                    </div>
+                  ))}
+                </div>
+                {g.faixas.length < 12 && (
+                  <button onClick={() => edit(c => { c.tarifas[gi].faixas.push({ de: '', ate: '', valores: ['', ''] }); return c; })} className="flex items-center gap-1 text-sm text-indigo-700"><Plus size={14} /> Adicionar período</button>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      {rascunho && (
+        <div className="sticky bottom-3 flex justify-end gap-2">
+          <button onClick={() => setRascunho(null)} className="px-3 py-2 text-sm rounded border border-slate-300 bg-white">Descartar</button>
+          <button onClick={salvarRascunho} className="px-4 py-2 text-sm rounded bg-indigo-700 text-white shadow">Salvar alterações</button>
+        </div>
+      )}
+
+      {dia && <EditorDia data={dia} notas={quadro.dias[dia] ?? []} onClose={() => setDia(null)} onSave={salvarDia} />}
+    </div>
+  );
+}

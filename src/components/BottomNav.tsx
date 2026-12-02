@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Smile, Activity, Bell, UtensilsCrossed, Settings, FileText, MoreHorizontal, X, BookOpen, Map } from 'lucide-react';
+import { LayoutDashboard, Smile, Activity, Bell, UtensilsCrossed, Settings, FileText, MoreHorizontal, X, BookOpen, Map, ClipboardList } from 'lucide-react';
 import clsx from 'clsx';
 
 interface BottomNavProps {
@@ -17,6 +17,7 @@ const ALL_ITEMS = [
   { to: '/relatorio',      icon: FileText,        label: 'Fechamento', primary: false },
   { to: '/cozinha',        icon: UtensilsCrossed, label: 'Cozinha',    primary: false },
   { to: '/refeicao/admin', icon: UtensilsCrossed, label: 'Refeitório', primary: false },
+  { to: '/quadro',         icon: ClipboardList,   label: 'Quadro',     primary: false },
   { to: '/ajuda',          icon: BookOpen,        label: 'Treino',     primary: false },
   { to: '/configuracoes',  icon: Settings,        label: 'Config.',    primary: false },
 ];
