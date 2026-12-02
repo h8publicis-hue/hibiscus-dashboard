@@ -1,4 +1,4 @@
-import { CorNota, Quadro } from '../hooks/useQuadro';
+import { CorNota, CORES_NOTA, Quadro } from '../hooks/useQuadro';
 
 const DIAS_SEM = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -43,7 +43,14 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
       <div className="grid gap-[1em] flex-1 min-h-0" style={{ gridTemplateColumns: 'minmax(0,3fr) minmax(0,1fr)' }}>
         {/* Calendário */}
         <section className="flex flex-col min-h-0">
-          <h2 className="text-[1.5em] font-semibold mb-[0.5em]">{nomeMes(mes)}</h2>
+          <div className="flex items-center justify-between gap-[1em] flex-wrap mb-[0.5em]">
+            <h2 className="text-[1.5em] font-semibold">{nomeMes(mes)}</h2>
+            <div className="flex items-center gap-[0.4em] flex-wrap text-[0.8em]">
+              {CORES_NOTA.map(c => (
+                <span key={c.id} className={`border rounded px-[0.6em] py-[0.1em] ${COR_NOTA_CLASSE[c.id]}`}>{c.label}</span>
+              ))}
+            </div>
+          </div>
           <div className="grid grid-cols-7 gap-[0.3em] mb-[0.3em]">
             {DIAS_SEM.map((d, i) => (
               <div key={d} className={`${COR_SEM[i]} text-white text-center rounded-full py-[0.2em] text-[0.85em]`}>{d}</div>
@@ -84,7 +91,7 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
                   <tr className="text-slate-500">
                     <th className="text-left font-normal px-[0.5em] py-[0.2em]"> </th>
                     <th className="font-normal px-[0.4em] py-[0.2em] text-right">Cartão</th>
-                    <th className="font-normal px-[0.4em] py-[0.2em] text-right">Pix</th>
+                    <th className="font-normal pl-[0.4em] pr-[0.8em] py-[0.2em] text-right">Pix</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -92,7 +99,7 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
                     <tr key={i} className="border-t border-slate-100">
                       <td className="px-[0.5em] py-[0.15em] text-slate-700">{it.nome}</td>
                       <td className="px-[0.4em] py-[0.15em] text-right font-medium">{it.cartao || '–'}</td>
-                      <td className="px-[0.4em] py-[0.15em] text-right font-medium">{it.pix || '–'}</td>
+                      <td className="pl-[0.4em] pr-[0.8em] py-[0.15em] text-right font-medium">{it.pix || '–'}</td>
                     </tr>
                   ))}
                 </tbody>
