@@ -4,6 +4,7 @@ import { useAviso } from '../hooks/useAviso';
 import { useBeachTables, AREAS, AREA_COLORS } from '../hooks/useBeachTables';
 import type { MesaArea } from '../hooks/useBeachTables';
 import { useEscalaHoje } from '../hooks/useEscalaHoje';
+import { parseEscalaPdf } from '../services/escalaPdf';
 import { RotatividadeGarcons } from '../components/RotatividadeGarcons';
 import { useOccupancy } from '../hooks/useOccupancy';
 import { useChamadas, parseTempoSec } from '../hooks/useChamadas';
@@ -137,9 +138,24 @@ function BoxEscalaMensal() {
     if (!file) return;
     setImporting(true);
     try {
-      const parsed = await parseEscalaXlsx(file);
+      const isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+      let parsed: EscalaGarcom[];
+      let detalhe = '';
+      if (isPdf) {
+        const r = await parseEscalaPdf(file);
+        if (r.mes && r.mes !== mes) {
+          const [y, m] = r.mes.split('-');
+          const lbl = `${MES_NAMES[Number(m) - 1]} ${y}`;
+          alert(`Este PDF é de ${lbl}, mas o seletor está em ${mesLabel}.\n\nTroque o mês para ${lbl} e importe de novo.`);
+          return;
+        }
+        parsed = r.garcons;
+        detalhe = `\n\nPDF: dias ${r.diaIni ?? '?'} a ${r.diaFim ?? '?'}${r.secao ? ` · seção ${r.secao}` : ''}.\nF (folga) vira X · V (férias) vira F · L (licença) vira A · vazio = trabalha.`;
+      } else {
+        parsed = await parseEscalaXlsx(file);
+      }
       if (parsed.length > 0) {
-        const ok = window.confirm(`Importar ${parsed.length} garçons para a escala de ${mesLabel}?\n\nSe quiser outro mês, cancele e altere o seletor de mês primeiro.`);
+        const ok = window.confirm(`Importar ${parsed.length} garçons para a escala de ${mesLabel}?${detalhe}\n\nSe quiser outro mês, cancele e altere o seletor de mês primeiro.`);
         if (!ok) return;
         userEditedRef.current = true;
         setRows(parsed);
@@ -156,6 +172,8 @@ function BoxEscalaMensal() {
       } else {
         alert('Não foi possível ler a escala. Verifique o formato do arquivo.');
       }
+    } catch {
+      alert('Não foi possível ler o arquivo. Verifique se é uma escala em Excel ou no PDF de escala 5x2.');
     } finally {
       setImporting(false);
       if (fileRef.current) fileRef.current.value = '';
@@ -198,9 +216,9 @@ function BoxEscalaMensal() {
         {/* Botão importar */}
         <button onClick={() => fileRef.current?.click()} disabled={importing}
           className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-brand-300 dark:border-brand-700 text-brand-600 dark:text-brand-400 text-xs font-semibold hover:bg-brand-50 dark:hover:bg-brand-900/20 disabled:opacity-50 transition-colors">
-          <Upload size={13} />{importing ? (saving ? 'Salvando...' : 'Importando...') : 'Importar Excel'}
+          <Upload size={13} />{importing ? (saving ? 'Salvando...' : 'Importando...') : 'Importar Excel / PDF'}
         </button>
-        <input ref={fileRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={handleImport} />
+        <input ref={fileRef} type="file" accept=".xlsx,.xls,.pdf,application/pdf" className="hidden" onChange={handleImport} />
       </div>
 
       {/* Legenda */}
