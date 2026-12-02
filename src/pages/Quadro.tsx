@@ -169,7 +169,8 @@ export function Quadro() {
       </div>
 
       {rascunho && (
-        <div className="sticky bottom-3 flex justify-end gap-2">
+        <div className="sticky bottom-12 z-50 flex items-center justify-end gap-2">
+          {(saving || msg) && <span className="text-sm text-slate-600 bg-white/90 rounded px-2 py-1">{saving ? 'Salvando…' : msg}</span>}
           <button onClick={() => setRascunho(null)} className="px-3 py-2 text-sm rounded border border-slate-300 bg-white">Descartar</button>
           <button onClick={salvarRascunho} className="px-4 py-2 text-sm rounded bg-indigo-700 text-white shadow">Salvar alterações</button>
         </div>
