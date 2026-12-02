@@ -222,12 +222,10 @@ export default async function handler(req: any, res: any) {
           })).filter((l: any) => l.nome),
         })),
         tarifas: (Array.isArray(q.tarifas) ? q.tarifas : []).slice(0, 4).map((g: any) => ({
-          nome: s(g?.nome, 40),
-          colunas: (Array.isArray(g?.colunas) ? g.colunas : []).slice(0, 3).map((c: unknown) => s(c, 20)),
-          faixas: (Array.isArray(g?.faixas) ? g.faixas : []).slice(0, 12).map((f: any) => ({
-            de: s(f?.de, 10), ate: s(f?.ate, 10),
-            valores: (Array.isArray(f?.valores) ? f.valores : []).slice(0, 3).map((v: unknown) => s(v, 12)),
-          })),
+          nome: s(g?.nome, 40), de: s(g?.de, 10), ate: s(g?.ate, 10),
+          itens: (Array.isArray(g?.itens) ? g.itens : []).slice(0, 24)
+            .map((i: any) => ({ nome: s(i?.nome, 40), cartao: s(i?.cartao, 12), pix: s(i?.pix, 12) }))
+            .filter((i: any) => i.nome),
         })),
         atualizadoEm: Date.now(),
       };

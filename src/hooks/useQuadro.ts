@@ -5,8 +5,8 @@ export interface NotaDia { id: string; texto: string; cor: CorNota }
 export interface Importante { id: string; texto: string }
 export interface LinhaKpi { nome: string; semanal: number; mes: number; meta: number }
 export interface BlocoKpi { nome: string; linhas: LinhaKpi[] }
-export interface FaixaTarifa { de: string; ate: string; valores: string[] }
-export interface GrupoTarifa { nome: string; colunas: string[]; faixas: FaixaTarifa[] }
+export interface ItemTarifa { nome: string; cartao: string; pix: string }
+export interface GrupoTarifa { nome: string; de: string; ate: string; itens: ItemTarifa[] }
 export interface Quadro {
   dias: Record<string, NotaDia[]>;
   importante: Importante[];
@@ -31,8 +31,8 @@ export const QUADRO_VAZIO: Quadro = {
     { nome: 'Mar e Cia', linhas: [{ nome: 'Paytour', semanal: 0, mes: 0, meta: 0 }] },
   ],
   tarifas: [
-    { nome: 'Tarifa · Hibiscus', colunas: ['Day use', 'Lounge'], faixas: [] },
-    { nome: 'Tarifa · Mar e Cia', colunas: ['Valor 1', 'Valor 2'], faixas: [] },
+    { nome: 'Tarifa · Hibiscus', de: '', ate: '', itens: ['Day use', 'Lounge', 'Lancha', 'Caiaque', 'Massagem 20 min', 'Massagem 30 min', 'Massagem 40 min', 'Massagem 60 min'].map(nome => ({ nome, cartao: '', pix: '' })) },
+    { nome: 'Tarifa · Mar e Cia', de: '', ate: '', itens: ['Day use', 'Lounge', 'Carro quebrado', 'Piscinas naturais'].map(nome => ({ nome, cartao: '', pix: '' })) },
   ],
 };
 
@@ -43,7 +43,7 @@ function normaliza(q: any): Quadro {
     dias: q?.dias && typeof q.dias === 'object' ? q.dias : {},
     importante: Array.isArray(q?.importante) ? q.importante : [],
     kpis: Array.isArray(q?.kpis) && q.kpis.length ? q.kpis : QUADRO_VAZIO.kpis,
-    tarifas: Array.isArray(q?.tarifas) && q.tarifas.length ? q.tarifas : QUADRO_VAZIO.tarifas,
+    tarifas: Array.isArray(q?.tarifas) && q.tarifas.length && q.tarifas.every((g: any) => Array.isArray(g?.itens)) ? q.tarifas : QUADRO_VAZIO.tarifas,
     atualizadoEm: q?.atualizadoEm,
   };
 }

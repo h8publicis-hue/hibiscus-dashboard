@@ -78,19 +78,21 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
           {quadro.tarifas.map(g => (
             <div key={g.nome} className="rounded-xl border border-slate-200 overflow-hidden">
               <div className="bg-teal-600 text-white text-center py-[0.3em] font-medium">{g.nome}</div>
+              {(g.de || g.ate) && <div className="text-center text-slate-500 text-[0.8em] pt-[0.2em]">Vigência {g.de}{g.ate ? ` a ${g.ate}` : ''}</div>}
               <table className="w-full text-[0.9em] tabular-nums">
                 <thead>
                   <tr className="text-slate-500">
-                    <th className="text-left font-normal px-[0.5em] py-[0.2em]">Período</th>
-                    {g.colunas.map(c => <th key={c} className="font-normal px-[0.4em] py-[0.2em] text-right">{c}</th>)}
+                    <th className="text-left font-normal px-[0.5em] py-[0.2em]"> </th>
+                    <th className="font-normal px-[0.4em] py-[0.2em] text-right">Cartão</th>
+                    <th className="font-normal px-[0.4em] py-[0.2em] text-right">Pix</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {g.faixas.length === 0 && <tr><td colSpan={1 + g.colunas.length} className="px-[0.5em] py-[0.4em] text-slate-400">Sem tarifas</td></tr>}
-                  {g.faixas.map((f, i) => (
+                  {g.itens.map((it, i) => (
                     <tr key={i} className="border-t border-slate-100">
-                      <td className="px-[0.5em] py-[0.2em] text-slate-600 whitespace-nowrap">{f.de}{f.ate ? ` → ${f.ate}` : ''}</td>
-                      {g.colunas.map((_, ci) => <td key={ci} className="px-[0.4em] py-[0.2em] text-right font-medium">{f.valores[ci] ?? ''}</td>)}
+                      <td className="px-[0.5em] py-[0.15em] text-slate-700">{it.nome}</td>
+                      <td className="px-[0.4em] py-[0.15em] text-right font-medium">{it.cartao || '–'}</td>
+                      <td className="px-[0.4em] py-[0.15em] text-right font-medium">{it.pix || '–'}</td>
                     </tr>
                   ))}
                 </tbody>

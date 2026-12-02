@@ -141,26 +141,23 @@ export function Quadro() {
             {q.tarifas.map((g, gi) => (
               <div key={gi} className="space-y-1">
                 <input className={`${inp} font-medium`} value={g.nome} maxLength={40} onChange={e => edit(c => { c.tarifas[gi].nome = e.target.value; return c; })} />
-                <div className="grid grid-cols-[repeat(2,minmax(0,5rem))_repeat(2,minmax(0,1fr))_1.5rem] gap-1 text-xs text-slate-500 items-center">
-                  <span>De</span><span>Até</span>
-                  {g.colunas.slice(0, 2).map((c, ci) => (
-                    <input key={ci} className={inp} value={c} maxLength={20} onChange={e => edit(cc => { cc.tarifas[gi].colunas[ci] = e.target.value; return cc; })} />
-                  ))}
-                  <span />
-                  {g.faixas.map((f, fi) => (
-                    <div key={fi} className="contents">
-                      <input className={inp} value={f.de} maxLength={10} placeholder="02/12" onChange={e => edit(c => { c.tarifas[gi].faixas[fi].de = e.target.value; return c; })} />
-                      <input className={inp} value={f.ate} maxLength={10} placeholder="19/12" onChange={e => edit(c => { c.tarifas[gi].faixas[fi].ate = e.target.value; return c; })} />
-                      {[0, 1].map(vi => (
-                        <input key={vi} className={inp} value={f.valores[vi] ?? ''} maxLength={12} placeholder="598,00"
-                          onChange={e => edit(c => { const v = c.tarifas[gi].faixas[fi].valores; v[vi] = e.target.value; return c; })} />
-                      ))}
-                      <button onClick={() => edit(c => { c.tarifas[gi].faixas.splice(fi, 1); return c; })} aria-label="Remover" className="text-rose-600"><Trash2 size={14} /></button>
+                <div className="grid grid-cols-2 gap-1">
+                  <input className={inp} value={g.de} maxLength={10} placeholder="Vigência de (02/12)" onChange={e => edit(c => { c.tarifas[gi].de = e.target.value; return c; })} />
+                  <input className={inp} value={g.ate} maxLength={10} placeholder="até (19/12)" onChange={e => edit(c => { c.tarifas[gi].ate = e.target.value; return c; })} />
+                </div>
+                <div className="grid grid-cols-[1fr_minmax(0,6rem)_minmax(0,6rem)_1.5rem] gap-1 text-xs text-slate-500 items-center">
+                  <span /><span>Cartão</span><span>Pix</span><span />
+                  {g.itens.map((it, ii) => (
+                    <div key={ii} className="contents">
+                      <input className={inp} value={it.nome} maxLength={40} onChange={e => edit(c => { c.tarifas[gi].itens[ii].nome = e.target.value; return c; })} />
+                      <input className={inp} value={it.cartao} maxLength={12} placeholder="0,00" onChange={e => edit(c => { c.tarifas[gi].itens[ii].cartao = e.target.value; return c; })} />
+                      <input className={inp} value={it.pix} maxLength={12} placeholder="0,00" onChange={e => edit(c => { c.tarifas[gi].itens[ii].pix = e.target.value; return c; })} />
+                      <button onClick={() => edit(c => { c.tarifas[gi].itens.splice(ii, 1); return c; })} aria-label="Remover" className="text-rose-600"><Trash2 size={14} /></button>
                     </div>
                   ))}
                 </div>
-                {g.faixas.length < 12 && (
-                  <button onClick={() => edit(c => { c.tarifas[gi].faixas.push({ de: '', ate: '', valores: ['', ''] }); return c; })} className="flex items-center gap-1 text-sm text-indigo-700"><Plus size={14} /> Adicionar período</button>
+                {g.itens.length < 24 && (
+                  <button onClick={() => edit(c => { c.tarifas[gi].itens.push({ nome: '', cartao: '', pix: '' }); return c; })} className="flex items-center gap-1 text-sm text-indigo-700"><Plus size={14} /> Adicionar item</button>
                 )}
               </div>
             ))}
