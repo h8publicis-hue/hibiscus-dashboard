@@ -1,4 +1,5 @@
-import { CorNota, CORES_NOTA, Quadro } from '../hooks/useQuadro';
+import { useEffect, useRef, useState } from 'react';
+import { CorNota, CORES_NOTA, NotaDia, Quadro } from '../hooks/useQuadro';
 
 const DIAS_SEM = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -13,6 +14,55 @@ export const COR_NOTA_CLASSE: Record<CorNota, string> = {
 };
 
 const fmt = (n: number) => n ? n.toLocaleString('pt-BR') : '–';
+
+// Feriados nacionais + datas móveis (Páscoa pelo algoritmo de Meeus/Jones/Butcher)
+export function feriadosDoAno(ano: number): Record<string, string> {
+  const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, mm = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mes = Math.floor((h + l - 7 * mm + 114) / 31), dia = ((h + l - 7 * mm + 114) % 31) + 1;
+  const pascoa = new Date(ano, mes - 1, dia);
+  const iso = (dt: Date) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  const mov = (n: number) => iso(new Date(ano, mes - 1, dia + n));
+  const fix = (m: number, d2: number) => `${ano}-${String(m).padStart(2, '0')}-${String(d2).padStart(2, '0')}`;
+  void pascoa;
+  return {
+    [fix(1, 1)]: 'Confraternização Universal',
+    [mov(-48)]: 'Carnaval', [mov(-47)]: 'Carnaval',
+    [mov(-2)]: 'Sexta-feira Santa', [mov(0)]: 'Páscoa',
+    [fix(4, 21)]: 'Tiradentes', [fix(5, 1)]: 'Dia do Trabalho',
+    [mov(60)]: 'Corpus Christi',
+    [fix(9, 7)]: 'Independência', [fix(10, 12)]: 'N. Sra. Aparecida', [fix(11, 2)]: 'Finados',
+    [fix(11, 15)]: 'Proclamação da República', [fix(11, 20)]: 'Consciência Negra', [fix(12, 25)]: 'Natal',
+  };
+}
+
+// Notas do dia: se não cabem na célula (TV), rolam sozinhas para cima em loop
+function NotasDia({ notas, rolar }: { notas: NotaDia[]; rolar?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [estouro, setEstouro] = useState(false);
+  const chave = notas.map(n => n.texto).join('|');
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !rolar) { setEstouro(false); return; }
+    const medir = () => setEstouro(el.scrollHeight > el.clientHeight + 2);
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [chave, rolar]);
+  const chips = (suf: string) => notas.map(n => (
+    <span key={n.id + suf} className={`block border rounded px-[0.35em] py-[0.1em] mb-[0.2em] text-[0.8em] leading-tight break-words ${COR_NOTA_CLASSE[n.cor] ?? COR_NOTA_CLASSE.neutro}`}>{n.texto}</span>
+  ));
+  return (
+    <div ref={ref} className={`flex-1 min-h-0 ${rolar ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+      <style>{'@keyframes quadro-sobe{0%,12%{transform:translateY(0)}100%{transform:translateY(-50%)}}'}</style>
+      {estouro
+        ? <div style={{ animation: `quadro-sobe ${Math.max(8, notas.length * 3)}s linear infinite` }}>{chips('a')}{chips('b')}</div>
+        : <div>{chips('a')}</div>}
+    </div>
+  );
+}
 
 export function hojeBRT() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Recife' });
@@ -36,6 +86,7 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
   const total = new Date(ano, m, 0).getDate();
   const semanas = Math.ceil((primeiro + total) / 7);
   const hoje = hojeBRT();
+  const feriados = feriadosDoAno(ano);
   const base = grande ? 'clamp(11px, 1.05vw, 22px)' : '13px';
 
   return (
@@ -63,6 +114,7 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
               const data = `${mes}-${String(dia).padStart(2, '0')}`;
               const notas = quadro.dias[data] ?? [];
               const ehHoje = data === hoje;
+              const feriado = feriados[data];
               const Tag = onDiaClick ? 'button' : 'div';
               return (
                 <Tag
@@ -70,10 +122,9 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
                   {...(onDiaClick ? { onClick: () => onDiaClick(data), type: 'button' as const } : {})}
                   className={`rounded border p-[0.3em] text-left flex flex-col gap-[0.2em] overflow-hidden min-h-0 ${ehHoje ? 'border-indigo-500 ring-2 ring-indigo-300' : 'border-slate-200'} ${onDiaClick ? 'hover:bg-indigo-50 cursor-pointer' : ''}`}
                 >
-                  <span className={`text-[0.85em] font-semibold leading-none ${ehHoje ? 'text-indigo-700' : 'text-slate-500'}`}>{dia}</span>
-                  {notas.map(n => (
-                    <span key={n.id} className={`border rounded px-[0.35em] py-[0.1em] text-[0.8em] leading-tight break-words ${COR_NOTA_CLASSE[n.cor] ?? COR_NOTA_CLASSE.neutro}`}>{n.texto}</span>
-                  ))}
+                  <span className={`text-[0.85em] font-semibold leading-none ${feriado ? 'text-rose-600' : ehHoje ? 'text-indigo-700' : 'text-slate-500'}`}>{dia}</span>
+                  {feriado && <span className="text-[0.7em] leading-tight text-rose-600 font-medium">{feriado}</span>}
+                  <NotasDia notas={notas} rolar={grande} />
                 </Tag>
               );
             })}
