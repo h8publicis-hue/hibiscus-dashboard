@@ -101,11 +101,11 @@ function CardMare({ hoje }: { hoje: string }) {
               <li key={iso} className={`flex items-center gap-[0.6em] px-[0.6em] py-[0.2em] border-t border-slate-100 first:border-t-0 ${iso === hoje ? 'bg-sky-50 font-medium' : ''}`}>
                 <span className="w-[4.2em] shrink-0 tabular-nums">{DIAS_SEM[d.getDay()].slice(0, 3)} {String(d.getDate()).padStart(2, '0')}</span>
                 <span className="text-slate-500 tabular-nums">Maré {m.alt?.toFixed(1).replace('.', ',')}</span>
-                <span className={`ml-auto rounded px-[0.5em] py-[0.05em] tabular-nums ${m.especial ? 'bg-orange-100 text-orange-800' : 'bg-emerald-100 text-emerald-800'}`}>Saída {m.saida}</span>
+                <span className={`ml-auto rounded px-[0.5em] py-[0.05em] tabular-nums ${m.saida! <= '08:00' ? 'bg-orange-100 text-orange-800' : 'bg-emerald-100 text-emerald-800'}`}>Saída {m.saida}</span>
               </li>
             ))}
           </ul>}
-      <p className="px-[0.6em] py-[0.25em] text-[0.7em] text-slate-400 border-t border-slate-100">Horário especial em laranja · sujeito à maré</p>
+      <p className="px-[0.6em] py-[0.25em] text-[0.7em] text-slate-400 border-t border-slate-100">Horário especial (até 08:00) em laranja · sujeito à maré</p>
     </div>
   );
 }
