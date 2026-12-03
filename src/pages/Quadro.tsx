@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
 import { useQuadro, Quadro as QuadroT, CORES_NOTA, CorNota, NotaDia } from '../hooks/useQuadro';
-import { QuadroView, COR_NOTA_CLASSE, hojeBRT } from '../components/QuadroView';
+import { QuadroView, COR_NOTA_CLASSE, hojeBRT, useAutoScroll } from '../components/QuadroView';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const mover = (mes: string, d: number) => {
@@ -30,7 +30,9 @@ export function QuadroTv() {
     }, 5 * 60_000);
     return () => clearInterval(id);
   }, []);
-  return <div className="fixed inset-0 bg-white overflow-y-auto"><QuadroView quadro={quadro} mes={mes} grande onMes={d => setMes(mover(mes, d))} /></div>;
+  const raiz = useRef<HTMLDivElement>(null);
+  useAutoScroll(raiz, true); // com zoom a página cresce: rola sozinha para mostrar tudo
+  return <div ref={raiz} className="fixed inset-0 bg-white overflow-y-auto"><QuadroView quadro={quadro} mes={mes} grande onMes={d => setMes(mover(mes, d))} /></div>;
 }
 
 const inp = 'border border-slate-300 rounded px-2 py-1 text-sm bg-white w-full';

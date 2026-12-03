@@ -80,6 +80,33 @@ function ImportanteLista({ itens, rolar }: { itens: { id: string; texto: string 
   );
 }
 
+// Rolagem automática vertical (TV): se o conteúdo não cabe (ex.: com zoom), desce devagar,
+// pausa no fim, volta ao topo e repete. Pausa 20s quando alguém mexe (roda/toque).
+export function useAutoScroll(ref: React.RefObject<HTMLElement>, ativo: boolean) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !ativo) return;
+    let raf = 0, pausaAte = 0, fase: 'topo' | 'desce' | 'fim' = 'topo', t0 = performance.now(), pos = 0;
+    const mexeu = () => { pausaAte = performance.now() + 20_000; pos = el.scrollTop; };
+    el.addEventListener('wheel', mexeu, { passive: true });
+    el.addEventListener('touchstart', mexeu, { passive: true });
+    const tick = (agora: number) => {
+      const max = el.scrollHeight - el.clientHeight;
+      if (max > 2 && agora > pausaAte) {
+        if (fase === 'topo') { if (agora - t0 > 4000) { fase = 'desce'; pos = 0; } }
+        else if (fase === 'desce') {
+          pos = Math.min(max, pos + 0.5);
+          el.scrollTop = pos;
+          if (pos >= max) { fase = 'fim'; t0 = agora; }
+        } else if (agora - t0 > 4000) { el.scrollTop = 0; fase = 'topo'; t0 = agora; }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(raf); el.removeEventListener('wheel', mexeu); el.removeEventListener('touchstart', mexeu); };
+  }, [ref, ativo]);
+}
+
 // Card da maré (passeio às piscinas naturais). Mostra os dias com saída em "blocos"
 // (sequências de dias seguidos, até 11 por página) com setas na barra azul; na TV troca de bloco sozinho.
 const MESES_ABREV = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -139,7 +166,7 @@ function CardMare({ hoje, mes, auto }: { hoje: string; mes: string; auto?: boole
     : '';
   const seta = 'p-[0.15em] rounded hover:bg-white/20';
   return (
-    <div className="rounded-xl border border-sky-200 overflow-hidden">
+    <div className="rounded-xl border border-sky-200 overflow-hidden shrink-0">
       <div className="bg-sky-600 text-white flex items-center justify-between px-[0.4em] py-[0.3em] font-medium">
         {total > 1 ? <button type="button" onClick={() => ir(-1)} aria-label="Bloco anterior" className={seta}><ChevronLeft size={18} /></button> : <span className="w-[1.4em]" />}
         <span className="text-center">Maré · Piscinas naturais</span>
@@ -205,6 +232,8 @@ export function QuadroView({ quadro, mes, onDiaClick, grande, onMes }: Props) {
   }
   const diaHoje = hoje.slice(0, 7) === mes ? Number(hoje.slice(8)) : 0;
   const semanaHoje = diaHoje ? Math.floor((primeiro + diaHoje - 1) / 7) : -1;
+  const colDireita = useRef<HTMLElement>(null);
+  useAutoScroll(colDireita, !!grande);
   const base = grande ? 'clamp(13px, 1.05vw, 22px)' : '13px';
 
   return (
@@ -283,9 +312,9 @@ export function QuadroView({ quadro, mes, onDiaClick, grande, onMes }: Props) {
         </section>
 
         {/* Tarifas */}
-        <section className="flex flex-col gap-[0.8em] md:min-h-0 md:overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <section ref={colDireita} className="flex flex-col gap-[0.8em] md:min-h-0 md:overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {quadro.tarifas.map(g => (
-            <div key={g.nome} className="rounded-xl border border-slate-200 overflow-hidden">
+            <div key={g.nome} className="rounded-xl border border-slate-200 overflow-hidden shrink-0">
               <div className="bg-teal-600 text-white text-center py-[0.3em] font-medium">{g.nome}</div>
               {(g.de || g.ate) && <div className="text-center text-slate-500 text-[0.8em] pt-[0.2em]">Vigência {g.de}{g.ate ? ` a ${g.ate}` : ''}</div>}
               <table className="w-full text-[0.9em] tabular-nums">
