@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
 import { useQuadro, Quadro as QuadroT, CORES_NOTA, CorNota, NotaDia } from '../hooks/useQuadro';
 import { QuadroView, COR_NOTA_CLASSE, hojeBRT } from '../components/QuadroView';
@@ -14,11 +14,23 @@ const mover = (mes: string, d: number) => {
 export function QuadroTv() {
   const { quadro } = useQuadro(30_000);
   const [mes, setMes] = useState(hojeBRT().slice(0, 7));
+  // Navegação entre meses: volta sozinha para o mês atual após 1 min sem mexer
   useEffect(() => {
-    const id = setInterval(() => setMes(hojeBRT().slice(0, 7)), 5 * 60_000);
+    const atual = hojeBRT().slice(0, 7);
+    if (mes === atual) return;
+    const id = setTimeout(() => setMes(hojeBRT().slice(0, 7)), 60_000);
+    return () => clearTimeout(id);
+  }, [mes]);
+  // Virada de mês: quem está vendo o mês atual passa para o novo
+  const mesAtualRef = useRef(hojeBRT().slice(0, 7));
+  useEffect(() => {
+    const id = setInterval(() => {
+      const novo = hojeBRT().slice(0, 7);
+      if (novo !== mesAtualRef.current) { const velho = mesAtualRef.current; mesAtualRef.current = novo; setMes(m => (m === velho ? novo : m)); }
+    }, 5 * 60_000);
     return () => clearInterval(id);
   }, []);
-  return <div className="fixed inset-0 bg-white overflow-y-auto"><QuadroView quadro={quadro} mes={mes} grande /></div>;
+  return <div className="fixed inset-0 bg-white overflow-y-auto"><QuadroView quadro={quadro} mes={mes} grande onMes={d => setMes(mover(mes, d))} /></div>;
 }
 
 const inp = 'border border-slate-300 rounded px-2 py-1 text-sm bg-white w-full';

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { MARES } from '../data/mares';
 import { CorNota, CORES_NOTA, NotaDia, Quadro } from '../hooks/useQuadro';
 
@@ -132,9 +133,10 @@ interface Props {
   mes: string;                         // 'YYYY-MM'
   onDiaClick?: (data: string) => void; // presente = modo edição
   grande?: boolean;                    // TV: fonte proporcional à tela
+  onMes?: (delta: number) => void;     // presente = mostra setas para trocar de mês
 }
 
-export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
+export function QuadroView({ quadro, mes, onDiaClick, grande, onMes }: Props) {
   const [ano, m] = mes.split('-').map(Number);
   const primeiro = new Date(ano, m - 1, 1).getDay();
   const total = new Date(ano, m, 0).getDate();
@@ -157,7 +159,9 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
           <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-[0.6em] md:gap-[1em] mb-[0.5em]">
             <img src="/logo.png" alt="Grupo Hibiscus" className="h-[2.6em] w-auto justify-self-center md:justify-self-start" />
             <div className="flex items-baseline justify-center gap-[0.7em] leading-tight">
+              {onMes && <button type="button" onClick={() => onMes(-1)} aria-label="Mês anterior" className="self-center p-[0.2em] rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100"><ChevronLeft size={20} /></button>}
               <h2 className="text-[1.6em] font-semibold">{nomeMes(mes)}</h2>
+              {onMes && <button type="button" onClick={() => onMes(1)} aria-label="Próximo mês" className="self-center p-[0.2em] rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100"><ChevronRight size={20} /></button>}
               <Relogio />
             </div>
             <div className="flex items-center justify-center md:justify-end gap-[0.4em] flex-wrap text-[0.8em]">
