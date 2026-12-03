@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { MARES } from '../data/mares';
 import { CorNota, CORES_NOTA, NotaDia, Quadro } from '../hooks/useQuadro';
 
 const DIAS_SEM = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -74,6 +75,42 @@ function ImportanteLista({ itens, rolar }: { itens: { id: string; texto: string 
       {rola
         ? <ul style={{ animation: `quadro-sobe ${Math.max(10, itens.length * 3)}s linear infinite` }}>{lista('a')}{lista('b')}</ul>
         : <ul>{lista('a')}</ul>}
+    </div>
+  );
+}
+
+// Card da maré (passeio às piscinas naturais): hoje + próximos 4 dias
+function CardMare({ hoje }: { hoje: string }) {
+  const dias = Array.from({ length: 5 }, (_, i) => {
+    const d = new Date(`${hoje}T12:00:00`);
+    d.setDate(d.getDate() + i);
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return { iso, d, m: MARES[iso] };
+  });
+  const temAlgum = dias.some(x => x.m);
+  return (
+    <div className="rounded-xl border border-sky-200 overflow-hidden">
+      <div className="bg-sky-600 text-white text-center py-[0.3em] font-medium">Maré · Piscinas naturais</div>
+      {!temAlgum
+        ? <p className="px-[0.7em] py-[0.6em] text-slate-400 text-[0.9em]">Tábua indisponível para esta data</p>
+        : <ul className="text-[0.9em]">
+            {dias.map(({ iso, d, m }, i) => (
+              <li key={iso} className={`flex items-center gap-[0.6em] px-[0.6em] py-[0.25em] border-t border-slate-100 first:border-t-0 ${i === 0 ? 'bg-sky-50 font-medium' : ''}`}>
+                <span className="w-[4.2em] shrink-0 tabular-nums">{DIAS_SEM[d.getDay()].slice(0, 3)} {String(d.getDate()).padStart(2, '0')}</span>
+                {!m && <span className="text-slate-300">–</span>}
+                {m?.semPasseio && <span className="text-slate-400">Sem passeio</span>}
+                {m && !m.semPasseio && (
+                  <>
+                    <span className="text-slate-500 tabular-nums">Maré {m.alt?.toFixed(1).replace('.', ',')}</span>
+                    <span className={`ml-auto rounded px-[0.5em] py-[0.05em] tabular-nums ${m.saida ? (m.especial ? 'bg-orange-100 text-orange-800' : 'bg-emerald-100 text-emerald-800') : 'text-slate-400'}`}>
+                      {m.saida ? `Saída ${m.saida}` : 'Saída n/i'}
+                    </span>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>}
+      <p className="px-[0.6em] py-[0.25em] text-[0.7em] text-slate-400 border-t border-slate-100">Horário especial em laranja · n/i = não informada · sujeito à maré</p>
     </div>
   );
 }
@@ -191,7 +228,7 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
         </section>
 
         {/* Tarifas */}
-        <section className="flex flex-col gap-[0.8em] md:min-h-0 md:overflow-hidden">
+        <section className="flex flex-col gap-[0.8em] md:min-h-0 md:overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {quadro.tarifas.map(g => (
             <div key={g.nome} className="rounded-xl border border-slate-200 overflow-hidden">
               <div className="bg-teal-600 text-white text-center py-[0.3em] font-medium">{g.nome}</div>
@@ -216,6 +253,7 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
               </table>
             </div>
           ))}
+          <CardMare hoje={hoje} />
         </section>
       </div>
 
