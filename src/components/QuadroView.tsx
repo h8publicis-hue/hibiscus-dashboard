@@ -164,9 +164,11 @@ function CardMare({ hoje, mes, auto }: { hoje: string; mes: string; auto?: boole
   const faixa = lista.length
     ? `${String(lista[0].d.getDate()).padStart(2, '0')} ${MESES_ABREV[lista[0].d.getMonth()]} a ${String(lista[lista.length - 1].d.getDate()).padStart(2, '0')} ${MESES_ABREV[lista[lista.length - 1].d.getMonth()]}`
     : '';
+  const listaRef = useRef<HTMLDivElement>(null);
+  useAutoScroll(listaRef, !!auto);
   const seta = 'p-[0.15em] rounded hover:bg-white/20';
   return (
-    <div className="rounded-xl border border-sky-200 overflow-hidden shrink-0">
+    <div className="rounded-xl border border-sky-200 overflow-hidden shrink-0 md:shrink md:min-h-[14em] md:flex md:flex-col">
       <div className="bg-sky-600 text-white flex items-center justify-between px-[0.4em] py-[0.3em] font-medium">
         {total > 1 ? <button type="button" onClick={() => ir(-1)} aria-label="Bloco anterior" className={seta}><ChevronLeft size={18} /></button> : <span className="w-[1.4em]" />}
         <span className="text-center">Maré · Piscinas naturais</span>
@@ -180,7 +182,7 @@ function CardMare({ hoje, mes, auto }: { hoje: string; mes: string; auto?: boole
       )}
       {lista.length === 0
         ? <p className="px-[0.7em] py-[0.6em] text-slate-400 text-[0.9em]">{haTabua ? 'Sem passeios programados' : 'Tábua indisponível para esta data'}</p>
-        : <ul className="text-[0.9em]" style={total > 1 ? { minHeight: `${LINHAS_MARE * 1.85}em` } : undefined}>
+        : <div ref={listaRef} className="md:flex-1 md:min-h-0 md:overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"><ul className="text-[0.9em]" style={total > 1 ? { minHeight: `${LINHAS_MARE * 1.85}em` } : undefined}>
             {lista.map(({ iso, d, m }) => (
               <li key={iso} className={`flex items-center gap-[0.6em] px-[0.6em] py-[0.2em] border-t border-slate-100 first:border-t-0 ${iso === hoje ? 'bg-sky-50 font-medium' : ''}`}>
                 <span className="w-[4.2em] shrink-0 tabular-nums">{DIAS_SEM[d.getDay()].slice(0, 3)} {String(d.getDate()).padStart(2, '0')}</span>
@@ -188,7 +190,7 @@ function CardMare({ hoje, mes, auto }: { hoje: string; mes: string; auto?: boole
                 <span className={`ml-auto rounded px-[0.5em] py-[0.05em] tabular-nums ${m.saida! <= '08:00' ? 'bg-orange-100 text-orange-800' : 'bg-emerald-100 text-emerald-800'}`}>Saída {m.saida}</span>
               </li>
             ))}
-          </ul>}
+          </ul></div>}
       <p className="px-[0.6em] py-[0.25em] text-[0.7em] text-slate-400 border-t border-slate-100">Horário especial (até 08:00) em laranja · sujeito à maré</p>
     </div>
   );
@@ -233,8 +235,6 @@ export function QuadroView({ quadro, mes, onDiaClick, grande, onMes, onIrPara }:
   }
   const diaHoje = hoje.slice(0, 7) === mes ? Number(hoje.slice(8)) : 0;
   const semanaHoje = diaHoje ? Math.floor((primeiro + diaHoje - 1) / 7) : -1;
-  const colDireita = useRef<HTMLElement>(null);
-  useAutoScroll(colDireita, !!grande);
   const base = grande ? 'clamp(13px, 1.05vw, 22px)' : '13px';
 
   return (
@@ -314,7 +314,7 @@ export function QuadroView({ quadro, mes, onDiaClick, grande, onMes, onIrPara }:
         </section>
 
         {/* Tarifas */}
-        <section ref={colDireita} className="flex flex-col gap-[0.8em] md:min-h-0 md:overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <section className="flex flex-col gap-[0.8em] md:min-h-0 md:overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {quadro.tarifas.map(g => (
             <div key={g.nome} className="rounded-xl border border-slate-200 overflow-hidden shrink-0">
               <div className="bg-teal-600 text-white text-center py-[0.3em] font-medium">{g.nome}</div>
