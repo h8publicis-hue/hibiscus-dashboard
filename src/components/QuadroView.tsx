@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Moon, Sun } from 'lucide-react';
 import { MARES } from '../data/mares';
 import { CorNota, CORES_NOTA, NotaDia, Quadro } from '../hooks/useQuadro';
 
@@ -38,6 +38,40 @@ export function feriadosDoAno(ano: number): Record<string, string> {
     [fix(11, 15)]: 'Proclamação da República', [fix(11, 20)]: 'Consciência Negra', [fix(12, 25)]: 'Natal',
   };
 }
+
+
+// Tema escuro do Quadro: sobrescreve as cores claras dentro de .quadro-dark (grafite, sem preto puro)
+const CSS_ESCURO = String.raw`
+.quadro-dark{background:#16181d !important;color:#e5e7eb !important;color-scheme:dark}
+.quadro-dark .text-slate-800,.quadro-dark .text-slate-700{color:#e5e7eb}
+.quadro-dark .text-slate-500{color:#9ca3af}
+.quadro-dark .text-slate-400{color:#8b93a1}
+.quadro-dark .text-slate-300{color:#6b7280}
+.quadro-dark .border-slate-200,.quadro-dark .border-slate-100{border-color:#2d313a}
+.quadro-dark .bg-slate-50\/60{background:#1c1f26}
+.quadro-dark .bg-slate-100{background:#2a2e37}
+.quadro-dark .hover\:bg-slate-100:hover,.quadro-dark .hover\:text-slate-700:hover{background:#2a2e37;color:#e5e7eb}
+.quadro-dark .bg-indigo-50\/70,.quadro-dark .bg-indigo-50,.quadro-dark .hover\:bg-indigo-50:hover{background:#23263a}
+.quadro-dark .ring-indigo-300{--tw-ring-color:#4f46e5}
+.quadro-dark .border-indigo-500{border-color:#818cf8}
+.quadro-dark .text-indigo-700,.quadro-dark .text-indigo-800{color:#a5b4fc}
+.quadro-dark .text-rose-600{color:#fb7185}
+.quadro-dark .bg-slate-100.text-slate-800{background:#2a2e37;color:#e5e7eb;border-color:#3a3f4a}
+.quadro-dark .bg-sky-100{background:#12324a;color:#bae6fd;border-color:#1e4f72}
+.quadro-dark .bg-emerald-100{background:#0f3a2c;color:#a7f3d0;border-color:#1b5e46}
+.quadro-dark .bg-rose-100{background:#4a1d28;color:#fecdd3;border-color:#7a2f40}
+.quadro-dark .bg-amber-100{background:#4a3a12;color:#fde68a;border-color:#7a5f1f}
+.quadro-dark .bg-orange-100{background:#4a2a12;color:#fed7aa}
+.quadro-dark .bg-sky-50{background:#12263a;color:#bae6fd}
+.quadro-dark .text-sky-800,.quadro-dark .text-sky-900{color:#bae6fd}
+.quadro-dark .border-sky-200,.quadro-dark .border-sky-100{border-color:#1e4f72}
+.quadro-dark .bg-amber-50\/50{background:#2a2412}
+.quadro-dark .border-amber-200{border-color:#7a5f1f}
+.quadro-dark .text-amber-800{color:#fde68a}
+.quadro-dark .text-emerald-800{color:#a7f3d0}
+.quadro-dark .text-orange-800{color:#fed7aa}
+.quadro-dark .logo-q{background:#f1f5f9;border-radius:.5em;padding:.2em .5em}
+`;
 
 // Notas do dia: se não cabem na célula (TV), rolam sozinhas para cima em loop
 function NotasDia({ notas, rolar }: { notas: NotaDia[]; rolar?: boolean }) {
@@ -219,10 +253,12 @@ interface Props {
   onDiaClick?: (data: string) => void; // presente = modo edição
   grande?: boolean;                    // TV: fonte proporcional à tela
   onMes?: (delta: number) => void;
+  escuro?: boolean;
+  onEscuro?: (v: boolean) => void;      // presente = mostra o botão claro/escuro
   onIrPara?: (ym: string) => void;      // seletor de calendário (mês/dia)     // presente = mostra setas para trocar de mês
 }
 
-export function QuadroView({ quadro, mes, onDiaClick, grande, onMes, onIrPara }: Props) {
+export function QuadroView({ quadro, mes, onDiaClick, grande, onMes, onIrPara, escuro, onEscuro }: Props) {
   const [ano, m] = mes.split('-').map(Number);
   const primeiro = new Date(ano, m - 1, 1).getDay();
   const total = new Date(ano, m, 0).getDate();
@@ -238,17 +274,19 @@ export function QuadroView({ quadro, mes, onDiaClick, grande, onMes, onIrPara }:
   const base = grande ? 'clamp(13px, 1.05vw, 22px)' : '13px';
 
   return (
-    <div className="bg-white text-slate-800 w-full md:h-full flex flex-col gap-[1em] p-[1em]" style={{ fontSize: base }}>
+    <div className={`${escuro ? 'quadro-dark ' : ''}bg-white text-slate-800 w-full md:h-full flex flex-col gap-[1em] p-[1em]`} style={{ fontSize: base }}>
+      {escuro && <style>{CSS_ESCURO}</style>}
       <div className="grid gap-[1em] md:flex-1 md:min-h-0 grid-cols-1 md:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
         {/* Calendário */}
         <section className="flex flex-col md:min-h-0">
           <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-[0.6em] md:gap-[1em] mb-[0.5em]">
-            <img src="/logo.png" alt="Grupo Hibiscus" className="h-[2.6em] w-auto justify-self-center md:justify-self-start" />
+            <img src="/logo.png" alt="Grupo Hibiscus" className="logo-q h-[2.6em] w-auto justify-self-center md:justify-self-start" />
             <div className="flex items-baseline justify-center gap-[0.7em] leading-tight">
               {onMes && <button type="button" onClick={() => onMes(-1)} aria-label="Mês anterior" className="self-center p-[0.2em] rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100"><ChevronLeft size={20} /></button>}
               <h2 className="text-[1.6em] font-semibold">{nomeMes(mes)}</h2>
               {onMes && <button type="button" onClick={() => onMes(1)} aria-label="Próximo mês" className="self-center p-[0.2em] rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100"><ChevronRight size={20} /></button>}
               {onIrPara && <label className="relative self-center p-[0.2em] rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer" title="Escolher mês e dia"><CalendarDays size={20} /><input type="date" value={mes + '-01'} aria-label="Escolher data" onClick={e => (e.currentTarget as any).showPicker?.()} onChange={e => e.target.value && onIrPara(e.target.value.slice(0, 7))} className="absolute inset-0 opacity-0 cursor-pointer w-full h-full" /></label>}
+              {onEscuro && <button type="button" onClick={() => onEscuro(!escuro)} aria-label={escuro ? 'Tema claro' : 'Tema escuro'} title={escuro ? 'Tema claro' : 'Tema escuro'} className="self-center p-[0.2em] rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100">{escuro ? <Sun size={20} /> : <Moon size={20} />}</button>}
               <Relogio />
             </div>
             <div className="flex items-center justify-center md:justify-end gap-[0.4em] flex-wrap text-[0.8em]">

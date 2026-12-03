@@ -4,6 +4,10 @@ import { useQuadro, Quadro as QuadroT, CORES_NOTA, CorNota, NotaDia } from '../h
 import { QuadroView, COR_NOTA_CLASSE, hojeBRT, useAutoScroll } from '../components/QuadroView';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
+function useEscuro() {
+  const [escuro, set] = useState(() => { try { return localStorage.getItem('hibiscus_quadro_escuro') === '1'; } catch { return false; } });
+  return [escuro, (v: boolean) => { set(v); try { localStorage.setItem('hibiscus_quadro_escuro', v ? '1' : '0'); } catch { /* */ } }] as const;
+}
 const mover = (mes: string, d: number) => {
   const [a, m] = mes.split('-').map(Number);
   const x = new Date(a, m - 1 + d, 1);
@@ -13,6 +17,7 @@ const mover = (mes: string, d: number) => {
 // Página pública para a TV (sem login): só exibe, atualiza sozinha
 export function QuadroTv() {
   const { quadro } = useQuadro(30_000);
+  const [escuro, setEscuro] = useEscuro();
   const [mes, setMes] = useState(hojeBRT().slice(0, 7));
   // Navegação entre meses: volta sozinha para o mês atual após 1 min sem mexer
   useEffect(() => {
@@ -32,7 +37,7 @@ export function QuadroTv() {
   }, []);
   const raiz = useRef<HTMLDivElement>(null);
   useAutoScroll(raiz, true); // com zoom a página cresce: rola sozinha para mostrar tudo
-  return <div ref={raiz} className="fixed inset-0 bg-white overflow-y-auto"><QuadroView quadro={quadro} mes={mes} grande onMes={d => setMes(mover(mes, d))} onIrPara={setMes} /></div>;
+  return <div ref={raiz} className={`fixed inset-0 overflow-y-auto ${escuro ? 'bg-[#16181d]' : 'bg-white'}`}><QuadroView quadro={quadro} mes={mes} grande escuro={escuro} onEscuro={setEscuro} onMes={d => setMes(mover(mes, d))} onIrPara={setMes} /></div>;
 }
 
 const inp = 'border border-slate-300 rounded px-2 py-1 text-sm bg-white w-full';
@@ -76,6 +81,7 @@ function EditorDia({ data, notas, onClose, onSave }: { data: string; notas: Nota
 
 export function Quadro() {
   const { quadro, saving, salvar } = useQuadro(0); // sem polling: evita sobrescrever a edição
+  const [escuro, setEscuro] = useEscuro();
   const [mes, setMes] = useState(hojeBRT().slice(0, 7));
   const [dia, setDia] = useState<string | null>(null);
   const [rascunho, setRascunho] = useState<QuadroT | null>(null);
@@ -113,7 +119,7 @@ export function Quadro() {
       </div>
 
       <div className="rounded-xl border border-slate-200 md:overflow-hidden md:h-[min(70vh,720px)] md:min-h-[480px]">
-        <QuadroView quadro={quadro} mes={mes} onDiaClick={setDia} />
+        <QuadroView quadro={quadro} mes={mes} onDiaClick={setDia} escuro={escuro} onEscuro={setEscuro} />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
