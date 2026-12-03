@@ -64,6 +64,14 @@ function NotasDia({ notas, rolar }: { notas: NotaDia[]; rolar?: boolean }) {
   );
 }
 
+// Relógio no fuso de Recife (atualiza a cada segundo)
+function Relogio() {
+  const fmtHora = () => new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Recife', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const [h, setH] = useState(fmtHora);
+  useEffect(() => { const id = setInterval(() => setH(fmtHora()), 1000); return () => clearInterval(id); }, []);
+  return <div className="text-[1.3em] font-medium tabular-nums text-indigo-700">{h}</div>;
+}
+
 export function hojeBRT() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Recife' });
 }
@@ -98,12 +106,13 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
       <div className="grid gap-[1em] md:flex-1 md:min-h-0 grid-cols-1 md:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
         {/* Calendário */}
         <section className="flex flex-col md:min-h-0">
-          <div className="flex items-center justify-between gap-[1em] flex-wrap mb-[0.5em]">
-            <div className="flex items-center gap-[0.8em]">
-              <img src="/logo.png" alt="Grupo Hibiscus" className="h-[2.6em] w-auto" />
-              <h2 className="text-[1.5em] font-semibold">{nomeMes(mes)}</h2>
+          <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-[0.6em] md:gap-[1em] mb-[0.5em]">
+            <img src="/logo.png" alt="Grupo Hibiscus" className="h-[2.6em] w-auto justify-self-center md:justify-self-start" />
+            <div className="text-center leading-tight">
+              <h2 className="text-[1.6em] font-semibold">{nomeMes(mes)}</h2>
+              <Relogio />
             </div>
-            <div className="flex items-center gap-[0.4em] flex-wrap text-[0.8em]">
+            <div className="flex items-center justify-center md:justify-end gap-[0.4em] flex-wrap text-[0.8em]">
               {CORES_NOTA.map(c => (
                 <span key={c.id} className={`border rounded px-[0.6em] py-[0.1em] ${COR_NOTA_CLASSE[c.id]}`}>{c.label}</span>
               ))}
