@@ -32,7 +32,7 @@ export function QuadroTv() {
   }, []);
   const raiz = useRef<HTMLDivElement>(null);
   useAutoScroll(raiz, true); // com zoom a página cresce: rola sozinha para mostrar tudo
-  return <div ref={raiz} className="fixed inset-0 bg-white overflow-y-auto"><QuadroView quadro={quadro} mes={mes} grande onMes={d => setMes(mover(mes, d))} /></div>;
+  return <div ref={raiz} className="fixed inset-0 bg-white overflow-y-auto"><QuadroView quadro={quadro} mes={mes} grande onMes={d => setMes(mover(mes, d))} onIrPara={setMes} /></div>;
 }
 
 const inp = 'border border-slate-300 rounded px-2 py-1 text-sm bg-white w-full';

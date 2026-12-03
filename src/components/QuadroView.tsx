@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { MARES } from '../data/mares';
 import { CorNota, CORES_NOTA, NotaDia, Quadro } from '../hooks/useQuadro';
 
@@ -216,10 +216,11 @@ interface Props {
   mes: string;                         // 'YYYY-MM'
   onDiaClick?: (data: string) => void; // presente = modo edição
   grande?: boolean;                    // TV: fonte proporcional à tela
-  onMes?: (delta: number) => void;     // presente = mostra setas para trocar de mês
+  onMes?: (delta: number) => void;
+  onIrPara?: (ym: string) => void;      // seletor de calendário (mês/dia)     // presente = mostra setas para trocar de mês
 }
 
-export function QuadroView({ quadro, mes, onDiaClick, grande, onMes }: Props) {
+export function QuadroView({ quadro, mes, onDiaClick, grande, onMes, onIrPara }: Props) {
   const [ano, m] = mes.split('-').map(Number);
   const primeiro = new Date(ano, m - 1, 1).getDay();
   const total = new Date(ano, m, 0).getDate();
@@ -247,6 +248,7 @@ export function QuadroView({ quadro, mes, onDiaClick, grande, onMes }: Props) {
               {onMes && <button type="button" onClick={() => onMes(-1)} aria-label="Mês anterior" className="self-center p-[0.2em] rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100"><ChevronLeft size={20} /></button>}
               <h2 className="text-[1.6em] font-semibold">{nomeMes(mes)}</h2>
               {onMes && <button type="button" onClick={() => onMes(1)} aria-label="Próximo mês" className="self-center p-[0.2em] rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100"><ChevronRight size={20} /></button>}
+              {onIrPara && <label className="relative self-center p-[0.2em] rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer" title="Escolher mês e dia"><CalendarDays size={20} /><input type="date" value={mes + '-01'} aria-label="Escolher data" onClick={e => (e.currentTarget as any).showPicker?.()} onChange={e => e.target.value && onIrPara(e.target.value.slice(0, 7))} className="absolute inset-0 opacity-0 cursor-pointer w-full h-full" /></label>}
               <Relogio />
             </div>
             <div className="flex items-center justify-center md:justify-end gap-[0.4em] flex-wrap text-[0.8em]">
