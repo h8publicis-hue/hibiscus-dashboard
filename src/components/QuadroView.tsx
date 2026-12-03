@@ -81,20 +81,25 @@ function ImportanteLista({ itens, rolar }: { itens: { id: string; texto: string 
 }
 
 // Card da maré (passeio às piscinas naturais): próximos 10 dias COM horário de saída
-function CardMare({ hoje }: { hoje: string }) {
+function CardMare({ hoje, mes }: { hoje: string; mes: string }) {
   const dias: { iso: string; d: Date; m: (typeof MARES)[string] }[] = [];
   let haTabua = false;
-  for (let i = 0; i < 90 && dias.length < 10; i++) {
-    const d = new Date(`${hoje}T12:00:00`);
+  const mesAtual = hoje.slice(0, 7) === mes;
+  // mês atual: próximos 10 dias com saída a partir de hoje (pode cruzar o mês);
+  // outro mês (navegando): todos os dias com saída daquele mês
+  const inicio = mesAtual ? hoje : `${mes}-01`;
+  for (let i = 0; i < 90 && (!mesAtual || dias.length < 10); i++) {
+    const d = new Date(`${inicio}T12:00:00`);
     d.setDate(d.getDate() + i);
     const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    if (!mesAtual && iso.slice(0, 7) !== mes) break;
     const m = MARES[iso];
     if (m) haTabua = true;
     if (m?.saida) dias.push({ iso, d, m });
   }
   return (
     <div className="rounded-xl border border-sky-200 overflow-hidden">
-      <div className="bg-sky-600 text-white text-center py-[0.3em] font-medium">Maré · Piscinas naturais</div>
+      <div className="bg-sky-600 text-white text-center py-[0.3em] font-medium">Maré · Piscinas naturais{!mesAtual && <span className="font-normal opacity-90"> · {nomeMes(mes)}</span>}</div>
       {dias.length === 0
         ? <p className="px-[0.7em] py-[0.6em] text-slate-400 text-[0.9em]">{haTabua ? 'Sem passeios programados' : 'Tábua indisponível para esta data'}</p>
         : <ul className="text-[0.9em]">
@@ -252,7 +257,7 @@ export function QuadroView({ quadro, mes, onDiaClick, grande, onMes }: Props) {
               </table>
             </div>
           ))}
-          <CardMare hoje={hoje} />
+          <CardMare hoje={hoje} mes={mes} />
         </section>
       </div>
 
