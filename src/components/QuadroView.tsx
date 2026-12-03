@@ -80,30 +80,81 @@ function ImportanteLista({ itens, rolar }: { itens: { id: string; texto: string 
   );
 }
 
-// Card da maré (passeio às piscinas naturais): próximos 10 dias COM horário de saída
-function CardMare({ hoje, mes }: { hoje: string; mes: string }) {
-  const dias: { iso: string; d: Date; m: (typeof MARES)[string] }[] = [];
-  let haTabua = false;
+// Card da maré (passeio às piscinas naturais). Mostra os dias com saída em "blocos"
+// (sequências de dias seguidos, até 11 por página) com setas na barra azul; na TV troca de bloco sozinho.
+const MESES_ABREV = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const LINHAS_MARE = 11;
+
+function CardMare({ hoje, mes, auto }: { hoje: string; mes: string; auto?: boolean }) {
+  type Dia = { iso: string; d: Date; m: (typeof MARES)[string] };
   const mesAtual = hoje.slice(0, 7) === mes;
-  // mês atual: próximos 10 dias com saída a partir de hoje (pode cruzar o mês);
-  // outro mês (navegando): todos os dias com saída daquele mês
-  const inicio = mesAtual ? hoje : `${mes}-01`;
-  for (let i = 0; i < 90 && (!mesAtual || dias.length < 10); i++) {
-    const d = new Date(`${inicio}T12:00:00`);
-    d.setDate(d.getDate() + i);
-    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    if (!mesAtual && iso.slice(0, 7) !== mes) break;
-    const m = MARES[iso];
-    if (m) haTabua = true;
-    if (m?.saida) dias.push({ iso, d, m });
+  // dias com saída do mês exibido (a partir de hoje se for o mês atual)
+  const coletar = (inicio: string, mesAlvo: string) => {
+    const out: Dia[] = []; let tem = false;
+    for (let i = 0; i < 40; i++) {
+      const d = new Date(`${inicio}T12:00:00`);
+      d.setDate(d.getDate() + i);
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (iso.slice(0, 7) !== mesAlvo) break;
+      const m = MARES[iso];
+      if (m) tem = true;
+      if (m?.saida) out.push({ iso, d, m });
+    }
+    return { out, tem };
+  };
+  let { out: dias, tem: haTabua } = coletar(mesAtual ? hoje : `${mes}-01`, mes);
+  // fim do mês atual sem mais passeios: mostra o mês seguinte
+  if (mesAtual && dias.length === 0) {
+    const [a0, m0] = mes.split('-').map(Number);
+    const prox = new Date(a0, m0, 1);
+    const pm = `${prox.getFullYear()}-${String(prox.getMonth() + 1).padStart(2, '0')}`;
+    const r2 = coletar(`${pm}-01`, pm);
+    dias = r2.out; haTabua = haTabua || r2.tem;
   }
+  // blocos: dias seguidos; blocos maiores que 11 viram mais de uma página
+  const paginas: Dia[][] = [];
+  let atual: Dia[] = [];
+  dias.forEach((x, i) => {
+    const ant = dias[i - 1];
+    const seguido = ant && (x.d.getTime() - ant.d.getTime()) / 86400000 < 1.5;
+    if (atual.length && (!seguido || atual.length >= LINHAS_MARE)) { paginas.push(atual); atual = []; }
+    atual.push(x);
+  });
+  if (atual.length) paginas.push(atual);
+
+  const [pg, setPg] = useState(0);
+  const total = paginas.length;
+  const idx = total ? Math.min(pg, total - 1) : 0;
+  useEffect(() => { setPg(0); }, [mes, total]);
+  useEffect(() => {
+    if (!auto || total < 2) return;
+    const id = setTimeout(() => setPg(p => (p + 1) % total), 8000);
+    return () => clearTimeout(id);
+  }, [auto, total, pg]);
+  const ir = (delta: number) => setPg(p => (p + delta + total) % total);
+
+  const lista = paginas[idx] ?? [];
+  const faixa = lista.length
+    ? `${String(lista[0].d.getDate()).padStart(2, '0')} ${MESES_ABREV[lista[0].d.getMonth()]} a ${String(lista[lista.length - 1].d.getDate()).padStart(2, '0')} ${MESES_ABREV[lista[lista.length - 1].d.getMonth()]}`
+    : '';
+  const seta = 'p-[0.15em] rounded hover:bg-white/20';
   return (
     <div className="rounded-xl border border-sky-200 overflow-hidden">
-      <div className="bg-sky-600 text-white text-center py-[0.3em] font-medium">Maré · Piscinas naturais{!mesAtual && <span className="font-normal opacity-90"> · {nomeMes(mes)}</span>}</div>
-      {dias.length === 0
+      <div className="bg-sky-600 text-white flex items-center justify-between px-[0.4em] py-[0.3em] font-medium">
+        {total > 1 ? <button type="button" onClick={() => ir(-1)} aria-label="Bloco anterior" className={seta}><ChevronLeft size={18} /></button> : <span className="w-[1.4em]" />}
+        <span className="text-center">Maré · Piscinas naturais</span>
+        {total > 1 ? <button type="button" onClick={() => ir(1)} aria-label="Próximo bloco" className={seta}><ChevronRight size={18} /></button> : <span className="w-[1.4em]" />}
+      </div>
+      {lista.length > 0 && (
+        <div className="flex items-center justify-between px-[0.7em] py-[0.2em] text-[0.8em] text-sky-800 bg-sky-50 border-b border-sky-100">
+          <span>{faixa}</span>
+          {total > 1 && <span className="tabular-nums">Bloco {idx + 1} de {total}</span>}
+        </div>
+      )}
+      {lista.length === 0
         ? <p className="px-[0.7em] py-[0.6em] text-slate-400 text-[0.9em]">{haTabua ? 'Sem passeios programados' : 'Tábua indisponível para esta data'}</p>
-        : <ul className="text-[0.9em]">
-            {dias.map(({ iso, d, m }) => (
+        : <ul className="text-[0.9em]" style={total > 1 ? { minHeight: `${LINHAS_MARE * 1.85}em` } : undefined}>
+            {lista.map(({ iso, d, m }) => (
               <li key={iso} className={`flex items-center gap-[0.6em] px-[0.6em] py-[0.2em] border-t border-slate-100 first:border-t-0 ${iso === hoje ? 'bg-sky-50 font-medium' : ''}`}>
                 <span className="w-[4.2em] shrink-0 tabular-nums">{DIAS_SEM[d.getDay()].slice(0, 3)} {String(d.getDate()).padStart(2, '0')}</span>
                 <span className="text-slate-500 tabular-nums">Maré {m.alt?.toFixed(1).replace('.', ',')}</span>
@@ -257,7 +308,7 @@ export function QuadroView({ quadro, mes, onDiaClick, grande, onMes }: Props) {
               </table>
             </div>
           ))}
-          <CardMare hoje={hoje} mes={mes} />
+          <CardMare hoje={hoje} mes={mes} auto={grande} />
         </section>
       </div>
 
