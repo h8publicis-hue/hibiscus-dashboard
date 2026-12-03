@@ -119,12 +119,12 @@ export function Quadro() {
           {q.kpis.map((b, bi) => (
             <div key={b.nome}>
               <p className="text-sm text-slate-600 mb-1">{b.nome}</p>
-              <div className="grid grid-cols-[1fr_repeat(3,minmax(0,5.5rem))] gap-1 text-xs text-slate-500">
-                <span /><span>Semanal</span><span>Mês</span><span>Meta</span>
+              <div className="grid grid-cols-[1fr_repeat(2,minmax(0,6.5rem))] gap-1 text-xs text-slate-500">
+                <span /><span>Mês</span><span>Meta</span>
                 {b.linhas.map((l, li) => (
                   <div key={l.nome} className="contents">
                     <span className="self-center text-sm text-slate-800">{l.nome}</span>
-                    {(['semanal', 'mes', 'meta'] as const).map(k => (
+                    {(['mes', 'meta'] as const).map(k => (
                       <input key={k} type="number" min={0} className={inp} value={l[k] || ''} placeholder="0"
                         onChange={e => edit(c => { c.kpis[bi].linhas[li][k] = Number(e.target.value) || 0; return c; })} />
                     ))}

@@ -234,7 +234,6 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
               <thead>
                 <tr className="text-slate-500">
                   <th className="text-left font-normal"> </th>
-                  <th className="font-normal text-right">Semanal</th>
                   <th className="font-normal text-right">Mês</th>
                   <th className="font-normal text-right">Meta</th>
                 </tr>
@@ -250,7 +249,6 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
                         {l.nome}
                         {pct !== null && <div className="h-[0.3em] w-full rounded-full bg-slate-100 mt-[0.15em]"><div className={`h-full rounded-full ${corBarra}`} style={{ width: `${pct}%` }} /></div>}
                       </td>
-                      <td className="text-right">{fmt(l.semanal)}</td>
                       <td className="text-right">
                         {fmt(l.mes)}
                         {real !== null && <span className="ml-[0.3em] text-slate-400 text-[0.85em]">{real}%</span>}
