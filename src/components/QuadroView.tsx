@@ -64,6 +64,20 @@ function NotasDia({ notas, rolar }: { notas: NotaDia[]; rolar?: boolean }) {
   );
 }
 
+// Lista de avisos: na TV, com mais de 4, rola sozinha para cima em loop
+function ImportanteLista({ itens, rolar }: { itens: { id: string; texto: string }[]; rolar?: boolean }) {
+  const rola = !!rolar && itens.length > 4;
+  const lista = (suf: string) => itens.map(i => <li key={i.id + suf} className="leading-snug text-[1.15em] mb-[0.3em]">• {i.texto}</li>);
+  return (
+    <div className={rola ? 'overflow-hidden' : ''} style={rola ? { height: '7.5em' } : undefined}>
+      <style>{'@keyframes quadro-sobe{0%,12%{transform:translateY(0)}100%{transform:translateY(-50%)}}'}</style>
+      {rola
+        ? <ul style={{ animation: `quadro-sobe ${Math.max(10, itens.length * 3)}s linear infinite` }}>{lista('a')}{lista('b')}</ul>
+        : <ul>{lista('a')}</ul>}
+    </div>
+  );
+}
+
 // Relógio no fuso de Recife (atualiza a cada segundo)
 function Relogio() {
   const fmtHora = () => new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Recife', hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -99,6 +113,8 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
     const k = f.anual ? `${ano}-${f.data.slice(5)}` : f.data;
     feriados[k] = feriados[k] ? `${feriados[k]} · ${f.nome}` : f.nome;
   }
+  const diaHoje = hoje.slice(0, 7) === mes ? Number(hoje.slice(8)) : 0;
+  const semanaHoje = diaHoje ? Math.floor((primeiro + diaHoje - 1) / 7) : -1;
   const base = grande ? 'clamp(13px, 1.05vw, 22px)' : '13px';
 
   return (
@@ -129,7 +145,7 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
               const Tag = onDiaClick ? 'button' : 'div';
               return (
                 <Tag key={dia} {...(onDiaClick ? { onClick: () => onDiaClick(data), type: 'button' as const } : {})}
-                  className={`flex gap-[0.7em] rounded border p-[0.5em] text-left ${ehHoje ? 'border-indigo-500 ring-2 ring-indigo-300' : 'border-slate-200'}`}>
+                  className={`flex gap-[0.7em] rounded border p-[0.5em] text-left ${!onDiaClick && data < hoje ? 'opacity-50' : ''} ${ehHoje ? 'border-indigo-500 ring-2 ring-indigo-300' : 'border-slate-200'}`}>
                   <div className="w-[3.2em] shrink-0 text-center leading-tight">
                     <div className={`text-[1.3em] font-semibold ${feriado ? 'text-rose-600' : ehHoje ? 'text-indigo-700' : 'text-slate-700'}`}>{dia}</div>
                     <div className="text-[0.75em] text-slate-500">{DIAS_SEM[new Date(ano, m - 1, dia).getDay()].slice(0, 3)}</div>
@@ -156,12 +172,14 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
               const notas = quadro.dias[data] ?? [];
               const ehHoje = data === hoje;
               const feriado = feriados[data];
+              const passado = !onDiaClick && data < hoje;
+              const naSemana = Math.floor(i / 7) === semanaHoje;
               const Tag = onDiaClick ? 'button' : 'div';
               return (
                 <Tag
                   key={i}
                   {...(onDiaClick ? { onClick: () => onDiaClick(data), type: 'button' as const } : {})}
-                  className={`rounded border p-[0.3em] text-left flex flex-col gap-[0.2em] overflow-hidden min-h-0 ${ehHoje ? 'border-indigo-500 ring-2 ring-indigo-300' : 'border-slate-200'} ${onDiaClick ? 'hover:bg-indigo-50 cursor-pointer' : ''}`}
+                  className={`rounded border p-[0.3em] text-left flex flex-col gap-[0.2em] overflow-hidden min-h-0 ${passado ? 'opacity-50' : ''} ${naSemana && !ehHoje ? 'bg-indigo-50/70' : ''} ${ehHoje ? 'border-indigo-500 ring-2 ring-indigo-300' : 'border-slate-200'} ${onDiaClick ? 'hover:bg-indigo-50 cursor-pointer' : ''}`}
                 >
                   <span className={`text-[0.85em] font-semibold leading-none ${feriado ? 'text-rose-600' : ehHoje ? 'text-indigo-700' : 'text-slate-500'}`}>{dia}</span>
                   {feriado && <span className="text-[0.7em] leading-tight text-rose-600 font-medium">{feriado}</span>}
@@ -202,12 +220,12 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
       </div>
 
       {/* Importante + KPIs */}
-      <div className="grid gap-[1em] grid-cols-1 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        <section className="rounded-xl border border-slate-200 p-[0.7em]">
-          <h3 className="font-semibold text-orange-600 mb-[0.4em]">Importante</h3>
+      <div className="grid gap-[1em] grid-cols-1 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]">
+        <section className="rounded-xl border border-amber-200 bg-amber-50/50 p-[0.7em]">
+          <h3 className="font-semibold text-amber-800 bg-amber-100 rounded px-[0.5em] py-[0.15em] mb-[0.4em] inline-block">Importante</h3>
           {quadro.importante.length === 0
             ? <p className="text-slate-400">Nenhum aviso</p>
-            : <ul className="space-y-[0.3em]">{quadro.importante.map(i => <li key={i.id} className="leading-snug">• {i.texto}</li>)}</ul>}
+            : <ImportanteLista itens={quadro.importante} rolar={grande} />}
         </section>
         {quadro.kpis.slice(0, 2).map(b => (
           <section key={b.nome} className="rounded-xl border border-slate-200 p-[0.7em]">
@@ -223,14 +241,19 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
               </thead>
               <tbody>
                 {b.linhas.map(l => {
-                  const pct = l.meta > 0 ? Math.min(100, Math.round((l.mes / l.meta) * 100)) : null;
+                  const real = l.meta > 0 ? Math.round((l.mes / l.meta) * 100) : null;
+                  const pct = real === null ? null : Math.min(100, real);
+                  const corBarra = real === null ? '' : real >= 100 ? 'bg-emerald-500' : real >= 60 ? 'bg-amber-400' : 'bg-rose-400';
                   return (
                     <tr key={l.nome} className="border-t border-slate-100 align-middle">
-                      <td className="py-[0.15em]">{l.nome}</td>
+                      <td className="py-[0.15em]">
+                        {l.nome}
+                        {pct !== null && <div className="h-[0.3em] w-full rounded-full bg-slate-100 mt-[0.15em]"><div className={`h-full rounded-full ${corBarra}`} style={{ width: `${pct}%` }} /></div>}
+                      </td>
                       <td className="text-right">{fmt(l.semanal)}</td>
                       <td className="text-right">
                         {fmt(l.mes)}
-                        {pct !== null && <span className="ml-[0.3em] text-slate-400 text-[0.85em]">{pct}%</span>}
+                        {real !== null && <span className="ml-[0.3em] text-slate-400 text-[0.85em]">{real}%</span>}
                       </td>
                       <td className="text-right font-medium">{fmt(l.meta)}</td>
                     </tr>
