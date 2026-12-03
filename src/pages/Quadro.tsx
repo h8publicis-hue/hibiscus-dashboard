@@ -18,7 +18,7 @@ export function QuadroTv() {
     const id = setInterval(() => setMes(hojeBRT().slice(0, 7)), 5 * 60_000);
     return () => clearInterval(id);
   }, []);
-  return <div className="fixed inset-0 bg-white"><QuadroView quadro={quadro} mes={mes} grande /></div>;
+  return <div className="fixed inset-0 bg-white overflow-y-auto"><QuadroView quadro={quadro} mes={mes} grande /></div>;
 }
 
 const inp = 'border border-slate-300 rounded px-2 py-1 text-sm bg-white w-full';
@@ -98,7 +98,7 @@ export function Quadro() {
         <a href="/quadro-tv" target="_blank" rel="noreferrer" className="ml-auto text-sm text-indigo-700 underline">Abrir versão TV</a>
       </div>
 
-      <div className="rounded-xl border border-slate-200 overflow-hidden" style={{ height: 'min(70vh, 720px)', minHeight: 480 }}>
+      <div className="rounded-xl border border-slate-200 md:overflow-hidden md:h-[min(70vh,720px)] md:min-h-[480px]">
         <QuadroView quadro={quadro} mes={mes} onDiaClick={setDia} />
       </div>
 

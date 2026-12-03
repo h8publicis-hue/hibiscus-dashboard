@@ -91,13 +91,13 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
     const k = f.anual ? `${ano}-${f.data.slice(5)}` : f.data;
     feriados[k] = feriados[k] ? `${feriados[k]} · ${f.nome}` : f.nome;
   }
-  const base = grande ? 'clamp(11px, 1.05vw, 22px)' : '13px';
+  const base = grande ? 'clamp(13px, 1.05vw, 22px)' : '13px';
 
   return (
-    <div className="bg-white text-slate-800 w-full h-full flex flex-col gap-[1em] p-[1em]" style={{ fontSize: base }}>
-      <div className="grid gap-[1em] flex-1 min-h-0" style={{ gridTemplateColumns: 'minmax(0,3fr) minmax(0,1fr)' }}>
+    <div className="bg-white text-slate-800 w-full md:h-full flex flex-col gap-[1em] p-[1em]" style={{ fontSize: base }}>
+      <div className="grid gap-[1em] md:flex-1 md:min-h-0 grid-cols-1 md:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
         {/* Calendário */}
-        <section className="flex flex-col min-h-0">
+        <section className="flex flex-col md:min-h-0">
           <div className="flex items-center justify-between gap-[1em] flex-wrap mb-[0.5em]">
             <h2 className="text-[1.5em] font-semibold">{nomeMes(mes)}</h2>
             <div className="flex items-center gap-[0.4em] flex-wrap text-[0.8em]">
@@ -106,12 +106,37 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
               ))}
             </div>
           </div>
-          <div className="grid grid-cols-7 gap-[0.3em] mb-[0.3em]">
+          {/* Celular: agenda em lista (só dias com algo; na edição, todos os dias) */}
+          <div className="md:hidden flex flex-col gap-[0.4em]">
+            {Array.from({ length: total }, (_, i) => i + 1).map(dia => {
+              const data = `${mes}-${String(dia).padStart(2, '0')}`;
+              const notas = quadro.dias[data] ?? [];
+              const feriado = feriados[data];
+              const ehHoje = data === hoje;
+              if (!onDiaClick && !notas.length && !feriado && !ehHoje) return null;
+              const Tag = onDiaClick ? 'button' : 'div';
+              return (
+                <Tag key={dia} {...(onDiaClick ? { onClick: () => onDiaClick(data), type: 'button' as const } : {})}
+                  className={`flex gap-[0.7em] rounded border p-[0.5em] text-left ${ehHoje ? 'border-indigo-500 ring-2 ring-indigo-300' : 'border-slate-200'}`}>
+                  <div className="w-[3.2em] shrink-0 text-center leading-tight">
+                    <div className={`text-[1.3em] font-semibold ${feriado ? 'text-rose-600' : ehHoje ? 'text-indigo-700' : 'text-slate-700'}`}>{dia}</div>
+                    <div className="text-[0.75em] text-slate-500">{DIAS_SEM[new Date(ano, m - 1, dia).getDay()].slice(0, 3)}</div>
+                  </div>
+                  <div className="flex-1 min-w-0 flex flex-col gap-[0.25em]">
+                    {feriado && <span className="text-[0.8em] text-rose-600 font-medium">{feriado}</span>}
+                    {notas.map(n => <span key={n.id} className={`border rounded px-[0.5em] py-[0.15em] text-[0.9em] break-words ${COR_NOTA_CLASSE[n.cor] ?? COR_NOTA_CLASSE.neutro}`}>{n.texto}</span>)}
+                    {!feriado && !notas.length && <span className="text-slate-300 text-[0.85em]">{ehHoje ? 'Hoje' : 'Sem anotações'}</span>}
+                  </div>
+                </Tag>
+              );
+            })}
+          </div>
+          <div className="hidden md:grid grid-cols-7 gap-[0.3em] mb-[0.3em]">
             {DIAS_SEM.map((d, i) => (
               <div key={d} className={`${COR_SEM[i]} text-white text-center rounded-full py-[0.2em] text-[0.85em]`}>{d}</div>
             ))}
           </div>
-          <div className="grid grid-cols-7 gap-[0.3em] flex-1 min-h-0" style={{ gridTemplateRows: `repeat(${semanas}, minmax(0,1fr))` }}>
+          <div className="hidden md:grid grid-cols-7 gap-[0.3em] flex-1 min-h-0" style={{ gridTemplateRows: `repeat(${semanas}, minmax(0,1fr))` }}>
             {Array.from({ length: semanas * 7 }, (_, i) => {
               const dia = i - primeiro + 1;
               if (dia < 1 || dia > total) return <div key={i} className="rounded border border-slate-100 bg-slate-50/60" />;
@@ -136,7 +161,7 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
         </section>
 
         {/* Tarifas */}
-        <section className="flex flex-col gap-[0.8em] min-h-0 overflow-hidden">
+        <section className="flex flex-col gap-[0.8em] md:min-h-0 md:overflow-hidden">
           {quadro.tarifas.map(g => (
             <div key={g.nome} className="rounded-xl border border-slate-200 overflow-hidden">
               <div className="bg-teal-600 text-white text-center py-[0.3em] font-medium">{g.nome}</div>
@@ -165,7 +190,7 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
       </div>
 
       {/* Importante + KPIs */}
-      <div className="grid gap-[1em]" style={{ gridTemplateColumns: 'minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr)' }}>
+      <div className="grid gap-[1em] grid-cols-1 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <section className="rounded-xl border border-slate-200 p-[0.7em]">
           <h3 className="font-semibold text-orange-600 mb-[0.4em]">Importante</h3>
           {quadro.importante.length === 0
