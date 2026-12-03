@@ -99,7 +99,10 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
         {/* Calendário */}
         <section className="flex flex-col md:min-h-0">
           <div className="flex items-center justify-between gap-[1em] flex-wrap mb-[0.5em]">
-            <h2 className="text-[1.5em] font-semibold">{nomeMes(mes)}</h2>
+            <div className="flex items-center gap-[0.8em]">
+              <img src="/logo.png" alt="Grupo Hibiscus" className="h-[2.6em] w-auto" />
+              <h2 className="text-[1.5em] font-semibold">{nomeMes(mes)}</h2>
+            </div>
             <div className="flex items-center gap-[0.4em] flex-wrap text-[0.8em]">
               {CORES_NOTA.map(c => (
                 <span key={c.id} className={`border rounded px-[0.6em] py-[0.1em] ${COR_NOTA_CLASSE[c.id]}`}>{c.label}</span>
@@ -229,6 +232,9 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
           </section>
         ))}
       </div>
+      <p className="text-center text-[0.7em] text-slate-400">
+        Desenvolvido por <a href="https://h8publi.com.br" target="_blank" rel="noopener noreferrer" className="font-semibold hover:underline">H8 Publi</a>
+      </p>
     </div>
   );
 }
