@@ -69,7 +69,7 @@ function Relogio() {
   const fmtHora = () => new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Recife', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const [h, setH] = useState(fmtHora);
   useEffect(() => { const id = setInterval(() => setH(fmtHora()), 1000); return () => clearInterval(id); }, []);
-  return <div className="text-[1.3em] font-medium tabular-nums text-indigo-700">{h}</div>;
+  return <span className="text-[1.4em] font-medium tabular-nums text-indigo-700">{h}</span>;
 }
 
 export function hojeBRT() {
@@ -108,7 +108,7 @@ export function QuadroView({ quadro, mes, onDiaClick, grande }: Props) {
         <section className="flex flex-col md:min-h-0">
           <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-[0.6em] md:gap-[1em] mb-[0.5em]">
             <img src="/logo.png" alt="Grupo Hibiscus" className="h-[2.6em] w-auto justify-self-center md:justify-self-start" />
-            <div className="text-center leading-tight">
+            <div className="flex items-baseline justify-center gap-[0.7em] leading-tight">
               <h2 className="text-[1.6em] font-semibold">{nomeMes(mes)}</h2>
               <Relogio />
             </div>
