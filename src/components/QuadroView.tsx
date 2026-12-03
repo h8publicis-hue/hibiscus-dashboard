@@ -79,38 +79,33 @@ function ImportanteLista({ itens, rolar }: { itens: { id: string; texto: string 
   );
 }
 
-// Card da maré (passeio às piscinas naturais): hoje + próximos 4 dias
+// Card da maré (passeio às piscinas naturais): próximos 10 dias COM horário de saída
 function CardMare({ hoje }: { hoje: string }) {
-  const dias = Array.from({ length: 5 }, (_, i) => {
+  const dias: { iso: string; d: Date; m: (typeof MARES)[string] }[] = [];
+  let haTabua = false;
+  for (let i = 0; i < 90 && dias.length < 10; i++) {
     const d = new Date(`${hoje}T12:00:00`);
     d.setDate(d.getDate() + i);
     const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    return { iso, d, m: MARES[iso] };
-  });
-  const temAlgum = dias.some(x => x.m);
+    const m = MARES[iso];
+    if (m) haTabua = true;
+    if (m?.saida) dias.push({ iso, d, m });
+  }
   return (
     <div className="rounded-xl border border-sky-200 overflow-hidden">
       <div className="bg-sky-600 text-white text-center py-[0.3em] font-medium">Maré · Piscinas naturais</div>
-      {!temAlgum
-        ? <p className="px-[0.7em] py-[0.6em] text-slate-400 text-[0.9em]">Tábua indisponível para esta data</p>
+      {dias.length === 0
+        ? <p className="px-[0.7em] py-[0.6em] text-slate-400 text-[0.9em]">{haTabua ? 'Sem passeios programados' : 'Tábua indisponível para esta data'}</p>
         : <ul className="text-[0.9em]">
-            {dias.map(({ iso, d, m }, i) => (
-              <li key={iso} className={`flex items-center gap-[0.6em] px-[0.6em] py-[0.25em] border-t border-slate-100 first:border-t-0 ${i === 0 ? 'bg-sky-50 font-medium' : ''}`}>
+            {dias.map(({ iso, d, m }) => (
+              <li key={iso} className={`flex items-center gap-[0.6em] px-[0.6em] py-[0.2em] border-t border-slate-100 first:border-t-0 ${iso === hoje ? 'bg-sky-50 font-medium' : ''}`}>
                 <span className="w-[4.2em] shrink-0 tabular-nums">{DIAS_SEM[d.getDay()].slice(0, 3)} {String(d.getDate()).padStart(2, '0')}</span>
-                {!m && <span className="text-slate-300">–</span>}
-                {m?.semPasseio && <span className="text-slate-400">Sem passeio</span>}
-                {m && !m.semPasseio && (
-                  <>
-                    <span className="text-slate-500 tabular-nums">Maré {m.alt?.toFixed(1).replace('.', ',')}</span>
-                    <span className={`ml-auto rounded px-[0.5em] py-[0.05em] tabular-nums ${m.saida ? (m.especial ? 'bg-orange-100 text-orange-800' : 'bg-emerald-100 text-emerald-800') : 'text-slate-400'}`}>
-                      {m.saida ? `Saída ${m.saida}` : 'Saída n/i'}
-                    </span>
-                  </>
-                )}
+                <span className="text-slate-500 tabular-nums">Maré {m.alt?.toFixed(1).replace('.', ',')}</span>
+                <span className={`ml-auto rounded px-[0.5em] py-[0.05em] tabular-nums ${m.especial ? 'bg-orange-100 text-orange-800' : 'bg-emerald-100 text-emerald-800'}`}>Saída {m.saida}</span>
               </li>
             ))}
           </ul>}
-      <p className="px-[0.6em] py-[0.25em] text-[0.7em] text-slate-400 border-t border-slate-100">Horário especial em laranja · n/i = não informada · sujeito à maré</p>
+      <p className="px-[0.6em] py-[0.25em] text-[0.7em] text-slate-400 border-t border-slate-100">Horário especial em laranja · sujeito à maré</p>
     </div>
   );
 }
