@@ -4,6 +4,10 @@ import { useQuadro, Quadro as QuadroT, CORES_NOTA, CorNota, NotaDia } from '../h
 import { QuadroView, COR_NOTA_CLASSE, hojeBRT, useAutoScroll } from '../components/QuadroView';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
+function useZoom() {
+  const [z, set] = useState(() => { try { const v = Number(localStorage.getItem('hibiscus_quadro_zoom')); return v >= 0.6 && v <= 1.6 ? v : 1; } catch { return 1; } });
+  return [z, (v: number) => { set(v); try { localStorage.setItem('hibiscus_quadro_zoom', String(v)); } catch { /* */ } }] as const;
+}
 function useEscuro() {
   const [escuro, set] = useState(() => { try { return localStorage.getItem('hibiscus_quadro_escuro') === '1'; } catch { return false; } });
   return [escuro, (v: boolean) => { set(v); try { localStorage.setItem('hibiscus_quadro_escuro', v ? '1' : '0'); } catch { /* */ } }] as const;
@@ -18,6 +22,7 @@ const mover = (mes: string, d: number) => {
 export function QuadroTv() {
   const { quadro } = useQuadro(30_000);
   const [escuro, setEscuro] = useEscuro();
+  const [zoom, setZoom] = useZoom();
   const [mes, setMes] = useState(hojeBRT().slice(0, 7));
   // Navegação entre meses: volta sozinha para o mês atual após 1 min sem mexer
   useEffect(() => {
@@ -37,7 +42,7 @@ export function QuadroTv() {
   }, []);
   const raiz = useRef<HTMLDivElement>(null);
   useAutoScroll(raiz, true); // com zoom a página cresce: rola sozinha para mostrar tudo
-  return <div ref={raiz} className={`fixed inset-0 overflow-y-auto ${escuro ? 'bg-[#16181d]' : 'bg-white'}`}><QuadroView quadro={quadro} mes={mes} grande escuro={escuro} onEscuro={setEscuro} onMes={d => setMes(mover(mes, d))} onIrPara={setMes} /></div>;
+  return <div ref={raiz} className={`fixed inset-0 overflow-y-auto ${escuro ? 'bg-[#16181d]' : 'bg-white'}`}><QuadroView quadro={quadro} mes={mes} grande escuro={escuro} onEscuro={setEscuro} zoom={zoom} onZoom={setZoom} onMes={d => setMes(mover(mes, d))} onIrPara={setMes} /></div>;
 }
 
 const inp = 'border border-slate-300 rounded px-2 py-1 text-sm bg-white w-full';

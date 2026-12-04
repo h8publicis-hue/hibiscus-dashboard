@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Moon, Sun } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Moon, Sun, ZoomIn, ZoomOut } from 'lucide-react';
 import { MARES } from '../data/mares';
 import { CorNota, CORES_NOTA, NotaDia, Quadro } from '../hooks/useQuadro';
 
@@ -254,11 +254,13 @@ interface Props {
   grande?: boolean;                    // TV: fonte proporcional à tela
   onMes?: (delta: number) => void;
   escuro?: boolean;
+  zoom?: number;                        // multiplicador do tamanho (1 = 100%)
+  onZoom?: (z: number) => void;         // presente = mostra os botões de zoom
   onEscuro?: (v: boolean) => void;      // presente = mostra o botão claro/escuro
   onIrPara?: (ym: string) => void;      // seletor de calendário (mês/dia)     // presente = mostra setas para trocar de mês
 }
 
-export function QuadroView({ quadro, mes, onDiaClick, grande, onMes, onIrPara, escuro, onEscuro }: Props) {
+export function QuadroView({ quadro, mes, onDiaClick, grande, onMes, onIrPara, escuro, onEscuro, zoom = 1, onZoom }: Props) {
   const [ano, m] = mes.split('-').map(Number);
   const primeiro = new Date(ano, m - 1, 1).getDay();
   const total = new Date(ano, m, 0).getDate();
@@ -271,7 +273,7 @@ export function QuadroView({ quadro, mes, onDiaClick, grande, onMes, onIrPara, e
   }
   const diaHoje = hoje.slice(0, 7) === mes ? Number(hoje.slice(8)) : 0;
   const semanaHoje = diaHoje ? Math.floor((primeiro + diaHoje - 1) / 7) : -1;
-  const base = grande ? 'clamp(13px, 1.05vw, 22px)' : '13px';
+  const base = grande ? `calc(clamp(13px, 1.05vw, 22px) * ${zoom})` : '13px';
 
   return (
     <div className={`${escuro ? 'quadro-dark ' : ''}bg-white text-slate-800 w-full md:h-full flex flex-col gap-[1em] p-[1em]`} style={{ fontSize: base }}>
@@ -287,6 +289,11 @@ export function QuadroView({ quadro, mes, onDiaClick, grande, onMes, onIrPara, e
               {onMes && <button type="button" onClick={() => onMes(1)} aria-label="Próximo mês" className="self-center p-[0.2em] rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100"><ChevronRight size={20} /></button>}
               {onIrPara && <label className="relative self-center p-[0.2em] rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer" title="Escolher mês e dia"><CalendarDays size={20} /><input type="date" value={mes + '-01'} aria-label="Escolher data" onClick={e => (e.currentTarget as any).showPicker?.()} onChange={e => e.target.value && onIrPara(e.target.value.slice(0, 7))} className="absolute inset-0 opacity-0 cursor-pointer w-full h-full" /></label>}
               {onEscuro && <button type="button" onClick={() => onEscuro(!escuro)} aria-label={escuro ? 'Tema claro' : 'Tema escuro'} title={escuro ? 'Tema claro' : 'Tema escuro'} className="self-center p-[0.2em] rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100">{escuro ? <Sun size={20} /> : <Moon size={20} />}</button>}
+              {onZoom && <span className="self-center inline-flex items-center text-slate-400">
+                <button type="button" onClick={() => onZoom(Math.max(0.6, Math.round((zoom - 0.1) * 10) / 10))} aria-label="Diminuir tamanho" title="Diminuir tamanho" className="p-[0.2em] rounded hover:text-slate-700 hover:bg-slate-100"><ZoomOut size={20} /></button>
+                <button type="button" onClick={() => onZoom(1)} title="Voltar a 100%" className="text-[0.75em] tabular-nums min-w-[3em] text-center hover:text-slate-700">{Math.round(zoom * 100)}%</button>
+                <button type="button" onClick={() => onZoom(Math.min(1.6, Math.round((zoom + 0.1) * 10) / 10))} aria-label="Aumentar tamanho" title="Aumentar tamanho" className="p-[0.2em] rounded hover:text-slate-700 hover:bg-slate-100"><ZoomIn size={20} /></button>
+              </span>}
               <Relogio />
             </div>
             <div className="flex items-center justify-center md:justify-end gap-[0.4em] flex-wrap text-[0.8em]">
