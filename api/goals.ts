@@ -54,16 +54,20 @@ export default async function handler(req: any, res: any) {
   if (type === 'tvgrade') {
     if (req.method === 'GET') {
       const stored = await kvGet('dashboard:tvgrade');
-      return res.json({ grade: stored ?? null });
+      const rev = (await kvGet('dashboard:tvrev')) ?? 0;
+      return res.json({ grade: stored ?? null, rev });
     }
     if (req.method === 'POST') {
       const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {};
+      // refresh=true: só manda as TVs recarregarem (sem alterar a grade)
+      if (body.refresh) { await kvSet('dashboard:tvrev', Date.now()); return res.json({ ok: true }); }
       const grade = (Array.isArray(body.grade) ? body.grade : []).slice(0, 20).map((g: any) => ({
         id: String(g?.id ?? '').slice(0, 40),
         ativo: !!g?.ativo,
         segundos: Math.min(600, Math.max(5, Math.round(Number(g?.segundos) || 30))),
       })).filter((g: any) => g.id);
       await kvSet('dashboard:tvgrade', grade);
+      await kvSet('dashboard:tvrev', Date.now()); // salvar a grade também força as TVs a recarregarem
       return res.json({ ok: true });
     }
   }

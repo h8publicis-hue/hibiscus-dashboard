@@ -30,6 +30,26 @@ export async function fetchGradeTv(): Promise<ItemGrade[]> {
   } catch { return GRADE_PADRAO; }
 }
 
+// Revisão para forçar recarga das TVs (muda a cada "Salvar grade" ou "Atualizar TVs agora")
+export async function fetchRevTv(): Promise<number | null> {
+  try {
+    const r = await fetch('/api/goals?type=tvgrade', { cache: 'no-store' });
+    const { rev } = await r.json();
+    return typeof rev === 'number' ? rev : 0;
+  } catch { return null; }
+}
+
+export async function atualizarTvs(): Promise<boolean> {
+  try {
+    const r = await fetch('/api/goals', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'tvgrade', refresh: true }),
+    });
+    return r.ok;
+  } catch { return false; }
+}
+
 export async function saveGradeTv(grade: ItemGrade[]): Promise<boolean> {
   try {
     const r = await fetch('/api/goals', {

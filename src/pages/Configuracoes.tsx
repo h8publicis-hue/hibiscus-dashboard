@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Key, Link2, LogOut, Check, X, Copy, ExternalLink, QrCode, Tags, Plus, RotateCcw } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useSectors } from '../hooks/useSectors';
-import { TELAS_TV, useGradeTv, saveGradeTv, ItemGrade } from '../hooks/useTvGrade';
+import { TELAS_TV, useGradeTv, saveGradeTv, atualizarTvs, ItemGrade } from '../hooks/useTvGrade';
 
 const DEFAULT_PASSWORD      = 'Admin@!$';
 const DEFAULT_LIDER_PASSWORD = '@Hibiscus';
@@ -343,8 +343,10 @@ function TvGradeEditor() {
   };
   const salvar = async () => {
     if (!grade.some(g => g.ativo)) { setMsg('Ative ao menos uma tela'); return; }
-    setMsg((await saveGradeTv(grade)) ? 'Salvo. A TV atualiza em até 5 min.' : 'Erro ao salvar');
+    setMsg((await saveGradeTv(grade)) ? 'Salvo. As TVs recarregam em até 30 s.' : 'Erro ao salvar');
   };
+
+  const forcar = async () => setMsg((await atualizarTvs()) ? 'Pronto. As TVs recarregam em até 30 s.' : 'Erro ao atualizar');
 
   return (
     <div className="flex flex-col gap-3">
@@ -380,6 +382,7 @@ function TvGradeEditor() {
       </div>
       <div className="flex items-center gap-3">
         <button onClick={salvar} className="px-4 py-2 rounded-xl bg-gray-900 text-white text-sm font-semibold">Salvar grade</button>
+        <button onClick={forcar} className="px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-600 text-sm font-semibold text-gray-700 dark:text-gray-200">Atualizar TVs agora</button>
         {msg && <span className="text-xs text-gray-500">{msg}</span>}
       </div>
     </div>

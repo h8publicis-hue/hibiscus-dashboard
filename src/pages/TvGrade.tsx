@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { fetchGradeTv, ItemGrade, TELAS_TV } from '../hooks/useTvGrade';
+import { fetchGradeTv, fetchRevTv, ItemGrade, TELAS_TV } from '../hooks/useTvGrade';
 
 // Player do Modo TV: alterna as telas ativas da grade, cada uma pelo tempo configurado
 export function TvGrade({ onExit }: { onExit?: () => void }) {
@@ -14,6 +14,20 @@ export function TvGrade({ onExit }: { onExit?: () => void }) {
     const id = setInterval(load, 5 * 60_000);
     return () => { off = true; clearInterval(id); };
   }, []);
+
+  // A cada 30s confere a revisão; se mudou (grade salva / "Atualizar TVs agora"), recarrega a página
+  useEffect(() => {
+    if (onExit) return; // dentro do dashboard (prévia) não recarrega
+    let rev0: number | null | undefined;
+    const id = setInterval(async () => {
+      const r = await fetchRevTv();
+      if (r === null) return;
+      if (rev0 === undefined) { rev0 = r; return; }
+      if (r !== rev0) window.location.reload();
+    }, 30_000);
+    fetchRevTv().then(r => { if (rev0 === undefined && r !== null) rev0 = r; });
+    return () => clearInterval(id);
+  }, [onExit]);
 
   const telas = useMemo(
     () => (grade ?? []).filter(g => g.ativo).map(g => ({ ...g, tela: TELAS_TV.find(t => t.id === g.id)! })).filter(g => g.tela),
