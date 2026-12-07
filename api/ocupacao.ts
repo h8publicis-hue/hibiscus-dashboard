@@ -70,6 +70,23 @@ export default async function handler(req: any, res: any) {
     return res.json({ data, historico: hist ?? null });
   }
 
+  // ── RESERVAS FUTURAS (todas as datas dos próximos N dias, 1 chamada ao KV) ────
+  if (action === 'reservas-proximas' && req.method === 'GET') {
+    const dias = Math.min(500, Math.max(1, Number(req.query?.dias) || 400));
+    const base = new Date(todayBRT() + 'T12:00:00Z');
+    const keys: string[] = [];
+    for (let i = 1; i <= dias; i++) { const d = new Date(base); d.setUTCDate(d.getUTCDate() + i); keys.push(`reservas:${d.toISOString().slice(0, 10)}`); }
+    if (!KV_URL || !KV_TOKEN) return res.json({ reservas: [] });
+    const r = await fetch(KV_URL, { method: 'POST', headers: { Authorization: `Bearer ${KV_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify(['MGET', ...keys]) });
+    const j = await r.json() as any;
+    const reservas: any[] = [];
+    for (const v of (Array.isArray(j?.result) ? j.result : [])) {
+      if (!v) continue;
+      try { const arr = typeof v === 'string' ? JSON.parse(v) : v; if (Array.isArray(arr)) reservas.push(...arr); } catch { /* ignora */ }
+    }
+    return res.json({ reservas });
+  }
+
   // ── RESERVAS ──────────────────────────────────────────────────────────────────
   if (action === 'reservas') {
     const data = ((req.query?.data as string) || todayBRT()).trim();

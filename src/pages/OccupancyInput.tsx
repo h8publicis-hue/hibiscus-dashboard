@@ -696,13 +696,12 @@ function ProximasModal({ onClose, onCancel, onEdit }: {
 
   useEffect(() => {
     async function load() {
-      const datas: string[] = [];
-      for (let i = 1; i <= 14; i++) {
-        const d = new Date();
-        d.setDate(d.getDate() + i);
-        datas.push(d.toLocaleDateString('en-CA', { timeZone: 'America/Recife' }));
-      }
-      const results = await Promise.all(datas.map(d => fetchReservas(d)));
+      // Uma chamada traz as reservas de todas as datas futuras (até ~13 meses)
+      let results: LoungeReserva[][] = [];
+      try {
+        const j = await (await fetch('/api/ocupacao?action=reservas-proximas&dias=400')).json() as any;
+        results = [Array.isArray(j.reservas) ? j.reservas : []];
+      } catch { results = []; }
       const todas = results.flat().filter(r =>
         r.data > hoje && (r.status === 'reserva' || r.status === 'confirmada')
       );
@@ -749,7 +748,7 @@ function ProximasModal({ onClose, onCancel, onEdit }: {
         {loading ? (
           <p className="text-sm text-gray-400 text-center py-4 animate-pulse">Carregando...</p>
         ) : items.length === 0 ? (
-          <p className="text-sm text-gray-400 text-center py-4">Nenhuma reserva futura nos próximos 14 dias</p>
+          <p className="text-sm text-gray-400 text-center py-4">Nenhuma reserva futura</p>
         ) : Object.entries(porData).map(([data, rs]) => (
           <div key={data}>
             <p className="text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-2">{fmtData(data)}</p>
