@@ -6,7 +6,7 @@ const MAX = 300;
 const CHAVE_CONTATO = 'hibiscus_ajuda_contato';
 
 // Botão flutuante "Precisa de ajuda?" — o pedido fica salvo e aparece em Configurações
-export default function AjudaFlutuante() {
+export default function AjudaFlutuante({ compacto = false }: { compacto?: boolean }) {
   const { pathname } = useLocation();
   const [aberto, setAberto] = useState(false);
   const [texto, setTexto] = useState('');
@@ -29,7 +29,7 @@ export default function AjudaFlutuante() {
   };
 
   return (
-    <div className="fixed right-4 bottom-[72px] lg:bottom-12 z-50 flex flex-col items-end gap-3">
+    <div className={`fixed right-4 ${compacto ? 'bottom-4' : 'bottom-[72px] lg:bottom-12'} z-50 flex flex-col items-end gap-3`}>
       {aberto && (
         <div className="w-[min(340px,calc(100vw-2rem))] rounded-2xl bg-white dark:bg-gray-800 shadow-2xl border border-gray-100 dark:border-gray-700 p-5">
           <div className="flex items-start justify-between mb-2">

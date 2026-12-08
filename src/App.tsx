@@ -59,7 +59,7 @@ function ensureStaffSeed() {
 }
 import TourPlataforma from './components/TourPlataforma';
 import AjudaFlutuante from './components/AjudaFlutuante';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { Header, BrasiliaClock } from './components/Header';
 import { Sidebar } from './components/Sidebar';
 import { Overview } from './pages/Overview';
@@ -247,9 +247,16 @@ function ProtectedDashboard() {
   return <Dashboard />;
 }
 
+const ROTAS_COM_AJUDA = ['/entrada', '/portaria', '/rh', '/lider', '/garcom'];
+function AjudaNasTelasPublicas() {
+  const { pathname } = useLocation();
+  return ROTAS_COM_AJUDA.includes(pathname.replace(/\/$/, '')) ? <AjudaFlutuante compacto /> : null;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
+      <AjudaNasTelasPublicas />
       <Routes>
         <Route path="/entrada"  element={<OccupancyInput />} />
         <Route path="/lider"    element={<Lider />} />
