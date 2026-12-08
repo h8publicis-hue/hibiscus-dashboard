@@ -250,7 +250,7 @@ function ProtectedDashboard() {
 const ROTAS_COM_AJUDA = ['/entrada', '/portaria', '/rh', '/lider', '/garcom'];
 function AjudaNasTelasPublicas() {
   const { pathname } = useLocation();
-  return ROTAS_COM_AJUDA.includes(pathname.replace(/\/$/, '')) ? <AjudaFlutuante compacto /> : null;
+  return ROTAS_COM_AJUDA.includes(pathname.replace(/\/$/, '')) ? <><AjudaFlutuante compacto /><TourPlataforma /></> : null;
 }
 
 export default function App() {

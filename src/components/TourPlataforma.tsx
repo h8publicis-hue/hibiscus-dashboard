@@ -1,10 +1,42 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
-import { LayoutDashboard, Smile, Activity, Map, Bell, FileText, Monitor, UtensilsCrossed, ClipboardList, Settings } from 'lucide-react';
+import { Info, Users, ClipboardList as Lista, Bell as Sino, Map as Mapa, LayoutDashboard, Smile, Activity, Map, Bell, FileText, Monitor, UtensilsCrossed, ClipboardList, Settings } from 'lucide-react';
 
 const CHAVE = 'hibiscus_tour_v1';
 
-const PASSOS = [
+type Passo = { to: string; icon: any; titulo: string; texto: string };
+
+// Tours das telas públicas (sem menu lateral): cartão centralizado, só abre pelo botão
+const TOURS_PUBLICOS: Record<string, Passo[]> = {
+  '/entrada': [
+    { to: '', icon: Info,  titulo: 'Controle de Ocupação', texto: 'Aqui você informa a ocupação do dia. Os números alimentam a Visão Geral e as TVs.' },
+    { to: '', icon: Lista, titulo: 'Reservas', texto: 'Use os botões de reservas para ver as do dia, as próximas datas e cadastrar uma nova reserva.' },
+    { to: '', icon: Info,  titulo: 'Precisa de ajuda?', texto: 'O botão no canto da tela envia sua dúvida para a equipe. Para rever este tour, abra-o e clique em "Fazer o tour".' },
+  ],
+  '/portaria': [
+    { to: '', icon: Info, titulo: 'Controle de Portaria', texto: 'Registre aqui o movimento da portaria. Os números alimentam o Fluxo do dashboard.' },
+    { to: '', icon: Info, titulo: 'Precisa de ajuda?', texto: 'O botão no canto da tela envia sua dúvida para a equipe. Para rever este tour, abra-o e clique em "Fazer o tour".' },
+  ],
+  '/rh': [
+    { to: '', icon: Users, titulo: 'Equipe', texto: 'Cadastro e consulta da equipe. Para remover alguém, o sistema pede uma confirmação antes.' },
+    { to: '', icon: Info,  titulo: 'Precisa de ajuda?', texto: 'O botão no canto da tela envia sua dúvida para a equipe. Para rever este tour, abra-o e clique em "Fazer o tour".' },
+  ],
+  '/lider': [
+    { to: '', icon: Users,  titulo: 'App do Líder', texto: 'Tudo o que o líder precisa do turno, organizado em abas.' },
+    { to: '', icon: Lista,  titulo: 'Escala', texto: 'Veja a escala de hoje e de amanhã e a escala do mês.' },
+    { to: '', icon: Sino,   titulo: 'Chamadas e notificações', texto: 'Acompanhe as chamadas de hoje e as notificações pendentes.' },
+    { to: '', icon: Mapa,   titulo: 'Mesas e áreas Beach', texto: 'Ocupe e libere mesas e áreas, inclusive várias mesas de uma vez.' },
+    { to: '', icon: Info,   titulo: 'Precisa de ajuda?', texto: 'O botão no canto da tela envia sua dúvida para a equipe. Para rever este tour, abra-o e clique em "Fazer o tour".' },
+  ],
+  '/garcom': [
+    { to: '', icon: Info, titulo: 'Mapa Beach', texto: 'Digite o PIN para entrar. Depois é só tocar numa mesa do mapa.' },
+    { to: '', icon: Mapa, titulo: 'Ocupar e liberar', texto: 'Ao tocar numa mesa você informa quantos clientes estão nela, ou libera a mesa quando eles saírem.' },
+    { to: '', icon: Info, titulo: 'Precisa de ajuda?', texto: 'O botão no canto da tela envia sua dúvida para a equipe. Para rever este tour, abra-o e clique em "Fazer o tour".' },
+  ],
+};
+
+const PASSOS_DASH: Passo[] = [
   { to: '/',               icon: LayoutDashboard, titulo: 'Visão Geral',    texto: 'O resumo do dia numa tela só: faturamento, ocupação, metas e os números que mais importam para a operação.' },
   { to: '/satisfacao',     icon: Smile,           titulo: 'Survey',         texto: 'Notas e comentários dos clientes (NPS e avaliações), com alertas quando algo precisa de atenção.' },
   { to: '/fluxo',          icon: Activity,        titulo: 'Fluxo',          texto: 'Movimento de entrada e saída de pessoas ao longo do dia.' },
@@ -19,11 +51,14 @@ const PASSOS = [
 
 // Tour guiado: destaca cada item do menu lateral. Abre sozinho na primeira visita
 export default function TourPlataforma() {
+  const { pathname } = useLocation();
+  const publico = TOURS_PUBLICOS[pathname.replace(/\/$/, '')];
+  const PASSOS = publico ?? PASSOS_DASH;
   const [passo, setPasso] = useState<number | null>(null);
   const [rect, setRect] = useState<DOMRect | null>(null);
 
   useEffect(() => {
-    if (!localStorage.getItem(CHAVE) && window.innerWidth >= 1024 && !window.location.search.includes('kiosk')) setPasso(0);
+    if (!publico && !localStorage.getItem(CHAVE) && window.innerWidth >= 1024 && !window.location.search.includes('kiosk')) setPasso(0);
     const abrir = () => setPasso(0);
     window.addEventListener('hibiscus:tour', abrir);
     return () => window.removeEventListener('hibiscus:tour', abrir);
@@ -32,13 +67,13 @@ export default function TourPlataforma() {
   useLayoutEffect(() => {
     if (passo === null) return;
     const medir = () => {
-      const el = document.querySelector(`[data-tour="${PASSOS[passo].to}"]`);
+      const el = PASSOS[passo].to ? document.querySelector(`[data-tour="${PASSOS[passo].to}"]`) : null;
       setRect(el ? el.getBoundingClientRect() : null);
     };
     medir();
     window.addEventListener('resize', medir);
     return () => window.removeEventListener('resize', medir);
-  }, [passo]);
+  }, [passo, pathname]);
 
   if (passo === null) return null;
   const p = PASSOS[passo];
@@ -46,8 +81,9 @@ export default function TourPlataforma() {
   const ultimo = passo === PASSOS.length - 1;
   const fechar = () => { localStorage.setItem(CHAVE, 'ok'); setPasso(null); };
 
-  const top = rect ? Math.min(Math.max(rect.top + rect.height / 2 - 60, 12), window.innerHeight - 340) : 80;
-  const left = rect ? rect.right + 16 : 24;
+  if (!p) return null;
+  const top = rect ? Math.min(Math.max(rect.top + rect.height / 2 - 60, 12), window.innerHeight - 340) : Math.max(24, window.innerHeight / 2 - 150);
+  const left = rect ? rect.right + 16 : Math.max(16, (window.innerWidth - 340) / 2);
 
   return (
     <div className="fixed inset-0 z-[100]">
