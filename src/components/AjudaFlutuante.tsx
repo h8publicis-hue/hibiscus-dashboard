@@ -63,6 +63,10 @@ export default function AjudaFlutuante() {
                   {estado === 'enviando' ? 'Enviando…' : 'Enviar'}
                 </button>
               </div>
+              <button onClick={() => { setAberto(false); window.dispatchEvent(new Event('hibiscus:tour')); }}
+                className="mt-3 text-xs font-semibold text-gray-500 hover:text-gray-800 dark:hover:text-white underline">
+                Fazer o tour pela plataforma
+              </button>
               {estado === 'erro' && <p className="text-xs text-red-500 mt-2">Não foi possível enviar. Tente de novo.</p>}
             </>
           )}

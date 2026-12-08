@@ -57,6 +57,7 @@ function ensureStaffSeed() {
   localStorage.setItem(LS_STAFF_KEY, JSON.stringify(seeded));
   localStorage.setItem(LS_STAFF_SEED_KEY, '1');
 }
+import TourPlataforma from './components/TourPlataforma';
 import AjudaFlutuante from './components/AjudaFlutuante';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Header, BrasiliaClock } from './components/Header';
@@ -222,6 +223,7 @@ function Dashboard() {
       )}
 
       <AjudaFlutuante />
+      <TourPlataforma />
 
       {goalsOpen && (
         <GoalEditor goals={goals} onSave={setGoals} onClose={() => setGoalsOpen(false)} />

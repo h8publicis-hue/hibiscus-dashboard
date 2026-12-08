@@ -38,6 +38,7 @@ export function Sidebar({ overviewAlerts, surveyAlerts }: SidebarProps) {
     <NavLink
       key={to}
       to={to}
+      data-tour={to}
       end={to === '/'}
       title={!open ? label : undefined}
       className={({ isActive }) =>
