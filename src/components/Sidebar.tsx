@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Smile, Activity, Bell, UtensilsCrossed, Settings, FileText, BookOpen, Map, ChevronRight, Monitor, ClipboardList } from 'lucide-react';
+import { LayoutDashboard, Smile, Activity, Bell, UtensilsCrossed, Settings, FileText, BookOpen, Map, ChevronRight, Monitor, ClipboardList, Compass } from 'lucide-react';
 import clsx from 'clsx';
 import { useState, useEffect } from 'react';
 
@@ -98,6 +98,17 @@ export function Sidebar({ overviewAlerts, surveyAlerts }: SidebarProps) {
       </nav>
 
       <div className="border-t border-gray-100 dark:border-gray-700 pt-2 mt-2 flex flex-col gap-1">
+        <button
+          onClick={() => window.dispatchEvent(new Event('hibiscus:tour'))}
+          title={!open ? 'Rever tour' : undefined}
+          className={clsx(
+            'flex items-center rounded-lg text-sm font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-all duration-200',
+            open ? 'gap-2.5 px-3 py-2' : 'justify-center px-0 py-2.5',
+          )}
+        >
+          <Compass size={18} />
+          {open && <span className="truncate">Rever tour</span>}
+        </button>
         {bottomItems.map(renderLink)}
       </div>
     </aside>
