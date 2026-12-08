@@ -57,6 +57,7 @@ function ensureStaffSeed() {
   localStorage.setItem(LS_STAFF_KEY, JSON.stringify(seeded));
   localStorage.setItem(LS_STAFF_SEED_KEY, '1');
 }
+import AjudaFlutuante from './components/AjudaFlutuante';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Header, BrasiliaClock } from './components/Header';
 import { Sidebar } from './components/Sidebar';
@@ -219,6 +220,8 @@ function Dashboard() {
           surveyAlerts={sidebarAlerts.survey}
         />
       )}
+
+      <AjudaFlutuante />
 
       {goalsOpen && (
         <GoalEditor goals={goals} onSave={setGoals} onClose={() => setGoalsOpen(false)} />

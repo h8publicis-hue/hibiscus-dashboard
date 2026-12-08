@@ -106,6 +106,39 @@ export default async function handler(req: any, res: any) {
     }
   }
 
+  // ── Pedidos de ajuda (botão flutuante) ───────────────────────────────────────
+  if (type === 'ajuda') {
+    const KEY = 'dashboard:ajuda';
+    if (req.method === 'GET') {
+      const stored = await kvGet(KEY);
+      return res.json({ pedidos: Array.isArray(stored?.pedidos) ? stored.pedidos : [] });
+    }
+    if (req.method === 'POST') {
+      const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {};
+      const stored = await kvGet(KEY);
+      let pedidos: any[] = Array.isArray(stored?.pedidos) ? stored.pedidos : [];
+      if (body.acao === 'resolver') {
+        pedidos = pedidos.map(p => p.id === body.id ? { ...p, resolvido: !!body.resolvido } : p);
+      } else if (body.acao === 'apagar') {
+        pedidos = pedidos.filter(p => p.id !== body.id);
+      } else {
+        const texto = String(body.texto ?? '').trim().slice(0, 300);
+        if (!texto) return res.status(400).json({ error: 'vazio' });
+        pedidos.unshift({
+          id: Date.now().toString(36),
+          texto,
+          contato: String(body.contato ?? '').trim().slice(0, 80),
+          pagina: String(body.pagina ?? '').slice(0, 80),
+          em: new Date().toISOString(),
+          resolvido: false,
+        });
+        pedidos = pedidos.slice(0, 100);
+      }
+      await kvSet(KEY, { pedidos });
+      return res.json({ ok: true });
+    }
+  }
+
   if (type === 'aviso') {
     if (req.method === 'GET') {
       const stored = await kvGet(KV_KEY_AVISO);

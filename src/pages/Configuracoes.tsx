@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Key, Link2, LogOut, Check, X, Copy, ExternalLink, QrCode, Tags, Plus, RotateCcw } from 'lucide-react';
+import { Key, Link2, LogOut, Check, X, Copy, ExternalLink, QrCode, Tags, Plus, RotateCcw, LifeBuoy, Trash2 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useSectors } from '../hooks/useSectors';
 import { TELAS_TV, useGradeTv, saveGradeTv, atualizarTvs, ItemGrade } from '../hooks/useTvGrade';
@@ -325,6 +325,37 @@ function SetoresEditor() {
   );
 }
 
+function PedidosAjuda() {
+  const [lista, setLista] = useState<any[] | null>(null);
+  const carregar = () => fetch('/api/goals?type=ajuda').then(r => r.json()).then(j => setLista(j.pedidos ?? [])).catch(() => setLista([]));
+  useEffect(() => { carregar(); }, []);
+  const agir = async (corpo: object) => {
+    await fetch('/api/goals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'ajuda', ...corpo }) });
+    carregar();
+  };
+  if (lista === null) return <p className="text-sm text-gray-400">Carregando…</p>;
+  if (!lista.length) return <p className="text-sm text-gray-500 dark:text-gray-400">Nenhum pedido de ajuda por enquanto.</p>;
+  return (
+    <ul className="flex flex-col gap-2">
+      {lista.map(p => (
+        <li key={p.id} className={`rounded-xl border border-gray-100 dark:border-gray-700 p-3 text-sm ${p.resolvido ? 'opacity-50' : ''}`}>
+          <p className="text-gray-800 dark:text-gray-100 whitespace-pre-wrap">{p.texto}</p>
+          <p className="text-xs text-gray-400 mt-1">
+            {new Date(p.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
+            {p.contato ? ` · ${p.contato}` : ''}{p.pagina ? ` · ${p.pagina}` : ''}
+          </p>
+          <div className="flex gap-3 mt-2">
+            <button onClick={() => agir({ acao: 'resolver', id: p.id, resolvido: !p.resolvido })} className="text-xs font-semibold text-brand-600 hover:underline">
+              {p.resolvido ? 'Reabrir' : 'Marcar como resolvido'}
+            </button>
+            <button onClick={() => agir({ acao: 'apagar', id: p.id })} className="text-xs text-red-500 hover:underline flex items-center gap-1"><Trash2 size={12} /> Apagar</button>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function TvGradeEditor() {
   const [grade, setGrade] = useGradeTv();
   const [msg, setMsg] = useState('');
@@ -426,6 +457,10 @@ export function Configuracoes() {
 
       <SectionCard title="Links de Acesso Operacional" icon={<Link2 size={16} />}>
         <LinksAcesso />
+      </SectionCard>
+
+      <SectionCard title="Pedidos de ajuda" icon={<LifeBuoy size={16} />}>
+        <PedidosAjuda />
       </SectionCard>
 
       <SectionCard title="Sessão" icon={<LogOut size={16} />}>
