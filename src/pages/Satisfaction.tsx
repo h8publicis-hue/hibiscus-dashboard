@@ -471,7 +471,7 @@ async function exportToPDF(
   doc.setFontSize(10);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(...hex('#374151'));
-  doc.text(`${selected.length} avaliação${selected.length !== 1 ? 'ões' : ''} selecionada${selected.length !== 1 ? 's' : ''}`, ML, y);
+  doc.text(`${selected.length} ${selected.length !== 1 ? 'avaliações' : 'avaliação'} selecionada${selected.length !== 1 ? 's' : ''}`, ML, y);
   y += 6;
 
   const sentColors: Record<string, string> = { positive: '#16a34a', negative: '#dc2626', neutral: '#4b5563' };
