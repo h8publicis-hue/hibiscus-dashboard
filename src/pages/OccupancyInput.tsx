@@ -103,6 +103,7 @@ async function upsertReserva(reserva: LoungeReserva): Promise<{ ok: boolean; con
   } catch { return { ok: false }; }
 }
 
+const nomeLounge = (r: { loungeIdx: number }) => r.loungeIdx >= 0 ? `Lounge ${501 + r.loungeIdx}` : 'Sem lounge';
 const fmtDataBR = (iso: string) => iso.split('-').reverse().join('/');
 function avisoConflito(c: ConflitoReserva | undefined, loungeNum: number, data: string) {
   const quem = c?.nome ? ` (${c.nome})` : '';
@@ -499,7 +500,6 @@ function ReservaModal({ onClose, onSave }: {
   onSave: (r: LoungeReserva) => void;
 }) {
   const hoje = todayBRT();
-  const [loungeNum, setLoungeNum] = useState(501);
   const [data,      setData]      = useState(hoje);
   const [info,      setInfo]      = useState<LoungeInfo>(emptyInfo());
   const [saving,    setSaving]    = useState(false);
@@ -508,14 +508,13 @@ function ReservaModal({ onClose, onSave }: {
     if (!info.nome.trim()) return alert('Informe o nome do cliente.');
     setSaving(true);
     const reserva: LoungeReserva = {
-      id: uuid(), loungeIdx: loungeNum - 501, data,
+      id: uuid(), loungeIdx: -1, data,
       info, status: 'reserva', criadaEm: Date.now(),
     };
     const res = await upsertReserva(reserva);
     if (!res.ok) {
       setSaving(false);
-      if (res.conflito) avisoConflito(res.conflito, loungeNum, data);
-      else alert('Não foi possível salvar a reserva. Tente de novo.');
+      alert('Não foi possível salvar a reserva. Tente de novo.');
       return;
     }
     onSave(reserva);
@@ -533,16 +532,14 @@ function ReservaModal({ onClose, onSave }: {
 
         <div className="flex gap-2">
           <div className="flex-1 flex flex-col gap-1">
-            <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Lounge</label>
-            <LoungeSelect value={loungeNum} onChange={setLoungeNum} data={data} />
-          </div>
-          <div className="flex-1 flex flex-col gap-1">
             <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Data</label>
             <input type="date" value={data} min={hoje}
               onChange={e => setData(e.target.value)}
               className="rounded-xl border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-300" />
           </div>
         </div>
+
+        <p className="text-[11px] text-gray-400 -mt-2">O lounge é escolhido na chegada do cliente.</p>
 
         <LoungeInfoForm info={info} onChange={setInfo} />
 
@@ -564,17 +561,16 @@ function ReservaEditForm({ r, onSaved, onClose }: {
   const hoje = todayBRT();
   const [info,   setInfo]   = useState<LoungeInfo>({ ...r.info });
   const [data,   setData]   = useState(r.data);
-  const [lounge, setLounge] = useState(501 + r.loungeIdx);
   const [saving, setSaving] = useState(false);
 
   async function salvar() {
     if (!info.nome.trim()) return alert('Informe o nome do cliente.');
     setSaving(true);
-    const updated: LoungeReserva = { ...r, loungeIdx: lounge - 501, data, info };
+    const updated: LoungeReserva = { ...r, data, info };
     const res = await upsertReserva(updated);
     if (!res.ok) {
       setSaving(false);
-      if (res.conflito) avisoConflito(res.conflito, lounge, data);
+      if (res.conflito) avisoConflito(res.conflito, 501 + r.loungeIdx, data);
       else alert('Não foi possível salvar a reserva. Tente de novo.');
       return;
     }
@@ -588,10 +584,6 @@ function ReservaEditForm({ r, onSaved, onClose }: {
     <>
       <p className="text-xs font-bold text-gray-500 mb-1">Editando reserva</p>
       <div className="flex gap-2 mb-1">
-        <div className="flex-1 flex flex-col gap-1">
-          <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Lounge</label>
-          <LoungeSelect value={lounge} onChange={setLounge} data={data} ignoreId={r.id} />
-        </div>
         <div className="flex-1 flex flex-col gap-1">
           <label className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">Data</label>
           <input type="date" value={data} min={hoje} onChange={e => setData(e.target.value)}
@@ -614,7 +606,8 @@ function ReservaEditForm({ r, onSaved, onClose }: {
 }
 
 // ── Modal para gerenciar reservas do dia ──────────────────────────────────────
-function ReservasModal({ reservas, onClose, onUpdate, editarId }: {
+function ReservasModal({ reservas, onClose, onUpdate, editarId, onAcomodar }: {
+  onAcomodar: (r: LoungeReserva) => void;
   reservas: LoungeReserva[];
   onClose: () => void;
   onUpdate: (r: LoungeReserva) => void;
@@ -647,7 +640,7 @@ function ReservasModal({ reservas, onClose, onUpdate, editarId }: {
                 onSaved={u => { setEditingId(null); onUpdate(u); }} />
             ) : (<>
             <div className="flex items-center justify-between">
-              <span className="text-sm font-bold text-gray-800">Lounge {501 + r.loungeIdx}</span>
+              <span className="text-sm font-bold text-gray-800">{nomeLounge(r)}</span>
               <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${r.status === 'confirmada' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>
                 {r.status === 'confirmada' ? '✓ Confirmada' : 'Aguardando'}
               </span>
@@ -662,10 +655,17 @@ function ReservasModal({ reservas, onClose, onUpdate, editarId }: {
                   ✓ Confirmou que vem
                 </button>
               )}
-              <button onClick={() => changeStatus(r, 'chegou')}
-                className="flex-1 py-2 rounded-xl bg-gray-900 text-white text-xs font-semibold active:bg-gray-700">
-                Chegou
-              </button>
+              {r.loungeIdx < 0 ? (
+                <button onClick={() => onAcomodar(r)}
+                  className="flex-1 py-2 rounded-xl bg-gray-900 text-white text-xs font-semibold active:bg-gray-700">
+                  Acomodar
+                </button>
+              ) : (
+                <button onClick={() => changeStatus(r, 'chegou')}
+                  className="flex-1 py-2 rounded-xl bg-gray-900 text-white text-xs font-semibold active:bg-gray-700">
+                  Chegou
+                </button>
+              )}
               <button onClick={() => changeStatus(r, 'cancelada')}
                 className="px-3 py-2 rounded-xl border border-red-200 text-red-500 text-xs font-semibold active:bg-red-50">
                 ✕
@@ -713,7 +713,7 @@ function ProximasModal({ onClose, onCancel, onEdit }: {
   }, []);
 
   async function cancelar(r: LoungeReserva) {
-    if (!window.confirm(`Cancelar reserva do Lounge ${501 + r.loungeIdx} (${r.info.nome || '—'})?`)) return;
+    if (!window.confirm(`Cancelar a reserva de ${r.info.nome || 'cliente sem nome'}?`)) return;
     await upsertReserva({ ...r, status: 'cancelada' });
     onCancel(r.id, r.data);
     setItems(prev => prev.filter(x => x.id !== r.id));
@@ -760,7 +760,7 @@ function ProximasModal({ onClose, onCancel, onEdit }: {
                   /* ── Modo visualização ── */
                   <>
                     <div className="flex items-center justify-between">
-                      <span className="text-sm font-bold text-gray-800">Lounge {501 + r.loungeIdx}</span>
+                      <span className="text-sm font-bold text-gray-800">{nomeLounge(r)}</span>
                       <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${r.status === 'confirmada' ? 'bg-green-100 text-green-700' : 'bg-purple-100 text-purple-700'}`}>
                         {r.status === 'confirmada' ? '✓ Confirmada' : 'Aguardando'}
                       </span>
@@ -791,7 +791,9 @@ function ProximasModal({ onClose, onCancel, onEdit }: {
 }
 
 // ── Grade dos lounges ─────────────────────────────────────────────────────────
-function LoungeGrid({ occ, reservas, update, onReservaUpdate, onEditarReserva }: {
+function LoungeGrid({ occ, reservas, update, onReservaUpdate, onEditarReserva, acomodando, setAcomodando }: {
+  acomodando: LoungeReserva | null;
+  setAcomodando: (r: LoungeReserva | null) => void;
   occ: OccupancyState;
   reservas: LoungeReserva[];
   update: (s: OccupancyState) => void;
@@ -852,9 +854,10 @@ function LoungeGrid({ occ, reservas, update, onReservaUpdate, onEditarReserva }:
     setMoveOrigem(null);
   }
 
-  function handleChegou(reserva: LoungeReserva) {
+  function handleChegou(reserva: LoungeReserva, idxEscolhido?: number) {
     // Converte reserva em ocupação real e abre painel de edição para ajustar pax
-    const idx = reserva.loungeIdx;
+    const idx = idxEscolhido ?? reserva.loungeIdx;
+    if (idxEscolhido !== undefined) reserva = { ...reserva, loungeIdx: idxEscolhido };
     const lounges    = [...occ.lounges];
     const loungeData = [...(occ.loungeData ?? Array(SPACE_CONFIGS.lounge.count).fill(null).map(emptyInfo))];
     // Mantém o valor atual se já houver pessoas; caso contrário inicia com 1
@@ -879,6 +882,13 @@ function LoungeGrid({ occ, reservas, update, onReservaUpdate, onEditarReserva }:
     const inMoveMode = moveOrigem !== null;
 
     function handleClick() {
+      if (acomodando) {
+        if (v > 0 || reserva) { window.alert(`O Lounge ${num} não está livre. Escolha um lounge vazio.`); return; }
+        const r = acomodando;
+        setAcomodando(null);
+        handleChegou(r, idx);
+        return;
+      }
       if (inMoveMode) {
         if (moveOrigem === -1) {
           if (v === 0 && !reserva) { window.alert('Selecione um lounge ocupado ou reservado como origem.'); return; }
@@ -929,11 +939,42 @@ function LoungeGrid({ occ, reservas, update, onReservaUpdate, onEditarReserva }:
 
   return (
     <>
+      {/* Lista de espera: reservas de hoje ainda sem lounge */}
+      {(() => {
+        const espera = reservas.filter(r => r.loungeIdx < 0 && (r.status === 'reserva' || r.status === 'confirmada'));
+        if (!espera.length) return null;
+        return (
+          <div className="mb-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 flex flex-col gap-1.5">
+            <p className="text-[10px] font-bold text-blue-700 uppercase tracking-wider">Lista de espera · {espera.length}</p>
+            {acomodando && (
+              <p className="text-[11px] font-semibold text-orange-700 bg-orange-50 border border-orange-200 rounded-lg px-2 py-1">
+                Toque no lounge livre para acomodar {acomodando.info.nome || 'o cliente'}
+                <button onClick={() => setAcomodando(null)} className="ml-2 underline">cancelar</button>
+              </p>
+            )}
+            {espera.map(r => (
+              <div key={r.id} className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-gray-800 truncate">{r.info.nome || 'Sem nome'}</p>
+                  <p className="text-[11px] text-gray-500 truncate">
+                    {r.status === 'confirmada' ? '✓ Confirmada' : 'Aguardando'}{r.info.canal ? ` · ${r.info.canal}` : ''}{r.info.obs ? ` · ${r.info.obs}` : ''}
+                  </p>
+                </div>
+                <button onClick={() => setAcomodando(acomodando?.id === r.id ? null : r)}
+                  className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold ${acomodando?.id === r.id ? 'bg-orange-100 text-orange-700' : 'bg-gray-900 text-white'}`}>
+                  Acomodar
+                </button>
+              </div>
+            ))}
+          </div>
+        );
+      })()}
+
       {/* Painel de preview da reserva — aparece ao tocar num lounge reservado */}
       {reservaPreview && (
         <div className="mb-2 bg-blue-50 border border-blue-200 rounded-xl px-3 py-3 flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-bold text-blue-800">📋 Reserva — Lounge {501 + reservaPreview.loungeIdx}</span>
+            <span className="text-sm font-bold text-blue-800">📋 Reserva — {nomeLounge(reservaPreview)}</span>
             <button onClick={() => setReservaPreview(null)} className="text-blue-400 hover:text-blue-600 text-lg leading-none">✕</button>
           </div>
           {reservaPreview.info.nome     && <p className="text-xs text-blue-700">{reservaPreview.info.nome}{reservaPreview.info.telefone ? ` · ${reservaPreview.info.telefone}` : ''}</p>}
@@ -1363,6 +1404,7 @@ export function OccupancyInput() {
   const [reservas, setReservas] = useState<LoungeReserva[]>([]);
   const [saved,    setSaved]    = useState(false);
   const [loading,  setLoading]  = useState(true);
+  const [acomodando, setAcomodando] = useState<LoungeReserva | null>(null);
   const [showReservaModal,   setShowReservaModal]   = useState(false);
   const [showReservasModal,  setShowReservasModal]  = useState(false);
   const [showProximasModal,  setShowProximasModal]  = useState(false);
@@ -1577,6 +1619,7 @@ export function OccupancyInput() {
             update={update}
             onReservaUpdate={r => setReservas(prev => prev.map(x => x.id === r.id ? r : x))}
             onEditarReserva={r => { setEditarReservaId(r.id); setShowReservasModal(true); }}
+            acomodando={acomodando} setAcomodando={setAcomodando}
           />
 
         </div>
@@ -1621,6 +1664,7 @@ export function OccupancyInput() {
 
       {showReservaModal   && <ReservaModal  onClose={() => setShowReservaModal(false)}  onSave={r => setReservas(prev => [...prev, r])} />}
       {showReservasModal  && <ReservasModal reservas={reservasAtivas} editarId={editarReservaId}
+        onAcomodar={r => { setAcomodando(r); setShowReservasModal(false); setEditarReservaId(null); }}
         onClose={() => { setShowReservasModal(false); setEditarReservaId(null); }}
         onUpdate={r => setReservas(prev => r.data === todayBRT()
           ? prev.map(x => x.id === r.id ? r : x)

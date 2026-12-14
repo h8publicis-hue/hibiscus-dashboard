@@ -102,7 +102,7 @@ export default async function handler(req: any, res: any) {
       if (!raw) return res.status(400).json({ error: 'reserva obrigatória' });
       const reserva = {
         id:        raw.id || uuid(),
-        loungeIdx: Number(raw.loungeIdx ?? 0),
+        loungeIdx: raw.loungeIdx == null || Number(raw.loungeIdx) < 0 ? -1 : Number(raw.loungeIdx),
         data:      String(raw.data || data).slice(0, 10),
         info:      sanitizeInfo(raw.info),
         status:    String(raw.status || 'reserva'),
@@ -110,7 +110,7 @@ export default async function handler(req: any, res: any) {
       };
       const reservas: any[] = (await kvGet(key)) ?? [];
       // Não permite sobrepor: outro lounge reservado/confirmado na mesma data só depois de cancelar
-      if (reserva.status === 'reserva' || reserva.status === 'confirmada') {
+      if (reserva.loungeIdx >= 0 && (reserva.status === 'reserva' || reserva.status === 'confirmada')) {
         const outra = reservas.find((r: any) => r.id !== reserva.id && r.loungeIdx === reserva.loungeIdx && (r.status === 'reserva' || r.status === 'confirmada'));
         if (outra) return res.status(409).json({ error: 'conflito', existente: { id: outra.id, nome: outra.info?.nome ?? '', loungeIdx: outra.loungeIdx, data: outra.data } });
       }

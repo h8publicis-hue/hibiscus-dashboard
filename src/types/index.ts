@@ -215,7 +215,7 @@ export const LOUNGE_INFO_EMPTY: LoungeInfo = {
 
 export interface LoungeReserva {
   id:        string;
-  loungeIdx: number;
+  loungeIdx: number;   // -1 = ainda sem lounge (lista de espera; o operador acomoda na chegada)
   data:      string;
   info:      LoungeInfo;
   status:    'reserva' | 'confirmada' | 'chegou' | 'cancelada';

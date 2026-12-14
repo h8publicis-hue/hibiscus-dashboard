@@ -1118,6 +1118,25 @@ export function Overview({ period, goals: _goals, occupancy }: OverviewProps) {
         </div>
 
         <LoungeMap lounges={occupancy.lounges} loungeObs={occupancy.loungeObs} loungeData={occupancy.loungeData} reservas={occupancy.reservasHoje} />
+        {(() => {
+          const espera = (occupancy.reservasHoje ?? []).filter(r => r.loungeIdx < 0 && (r.status === 'reserva' || r.status === 'confirmada'));
+          if (!espera.length) return null;
+          return (
+            <div className="rounded-lg border border-blue-200 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/20 px-3 py-2">
+              <p className="text-[10px] font-bold text-blue-700 dark:text-blue-300 uppercase tracking-wider mb-1">Reservas aguardando lounge · {espera.length}</p>
+              <ul className="flex flex-col gap-1">
+                {espera.map(r => (
+                  <li key={r.id} className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-gray-800 dark:text-gray-100 truncate">{r.info.nome || 'Sem nome'}</span>
+                    <span className="shrink-0 text-[10px] text-gray-500 dark:text-gray-400">
+                      {r.info.canal || '—'} · {r.status === 'confirmada' ? '✓ confirmada' : 'aguardando'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })()}
         <AreasBeachCompact />
         {reservasPendentes > 0 && (
           <p className="text-xs font-semibold text-amber-700 bg-amber-50 dark:bg-amber-900/20 dark:text-amber-400 border border-amber-200 dark:border-amber-700 rounded-lg px-3 py-2 text-center">
