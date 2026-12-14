@@ -9,6 +9,8 @@ const KV_TOKEN   = process.env.KV_REST_API_TOKEN ?? '';
 // TTL curto para dados ao vivo — reduz leituras Firestore e evita quota 429
 const MEM_TTL = 5 * 60_000;  // 5 min em memória
 const KV_TTL  = 5 * 60;      // 5 min no Redis
+// Dia de hoje (painel ao vivo): cache curto para a chamada pendente aparecer rápido
+const LIVE_TTL = 45_000;
 
 const memCache = new Map<string, { data: unknown; ts: number }>();
 
@@ -23,10 +25,10 @@ async function kvGet(key: string) {
   } catch { return null; }
 }
 
-async function kvSet(key: string, value: unknown) {
+async function kvSet(key: string, value: unknown, ttl = KV_TTL) {
   if (!KV_URL || !KV_TOKEN) return;
   try {
-    await fetch(`${KV_URL}/set/${encodeURIComponent(key)}?ex=${KV_TTL}`, {
+    await fetch(`${KV_URL}/set/${encodeURIComponent(key)}?ex=${ttl}`, {
       method: 'POST', headers: { Authorization: `Bearer ${KV_TOKEN}`, 'Content-Type': 'text/plain' },
       body: JSON.stringify(value),
     });
@@ -55,14 +57,17 @@ export default async function handler(req: any, res: any) {
   const end   = (req.query?.end   as string) || start;
   const cacheKey = `chamadas-v1:${start}_${end}`;
 
+  const ao_vivo = end >= todayBRT();
+  const memTtl = ao_vivo ? LIVE_TTL : MEM_TTL;
+
   // L1: memória
   const mem = memCache.get(cacheKey);
-  if (mem && Date.now() - mem.ts < MEM_TTL) {
+  if (mem && Date.now() - mem.ts < memTtl) {
     return res.json(mem.data);
   }
 
   // L2: Redis
-  const kv = await kvGet(cacheKey);
+  const kv = ao_vivo ? await kvGet(cacheKey + ':live') : await kvGet(cacheKey);
   if (kv) {
     memCache.set(cacheKey, { data: kv, ts: Date.now() });
     return res.json(kv);
@@ -123,7 +128,7 @@ export default async function handler(req: any, res: any) {
     console.log(`[chamadas] ${start}: ${chamadas.length} chamadas`);
     const result = { chamadas, start, end };
     memCache.set(cacheKey, { data: result, ts: Date.now() });
-    kvSet(cacheKey, result);
+    kvSet(ao_vivo ? cacheKey + ':live' : cacheKey, result, ao_vivo ? 60 : KV_TTL);
     return res.json(result);
   } catch (e: any) {
     console.error('[chamadas] erro:', e.message);
