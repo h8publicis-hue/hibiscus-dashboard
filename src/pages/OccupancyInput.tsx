@@ -790,6 +790,49 @@ function ProximasModal({ onClose, onCancel, onEdit }: {
   );
 }
 
+// ── Lista de espera (recolhível; abre sozinha só quando há poucas reservas) ──────
+function ListaEspera({ espera, acomodando, setAcomodando }: {
+  espera: LoungeReserva[];
+  acomodando: LoungeReserva | null;
+  setAcomodando: (r: LoungeReserva | null) => void;
+}) {
+  const [aberta, setAberta] = useState<boolean | null>(null);
+  if (!espera.length) return null;
+  const mostrar = aberta ?? (espera.length <= 3 || !!acomodando);
+  return (
+    <div className="mb-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2">
+      <button onClick={() => setAberta(!mostrar)} className="w-full flex items-center justify-between gap-2">
+        <span className="text-[10px] font-bold text-blue-700 uppercase tracking-wider">Lista de espera · {espera.length}</span>
+        <span className="text-blue-500 text-xs">{mostrar ? '▴' : '▾'}</span>
+      </button>
+      {acomodando && (
+        <p className="mt-1.5 text-[11px] font-semibold text-orange-700 bg-orange-50 border border-orange-200 rounded-lg px-2 py-1">
+          Toque no lounge livre para acomodar {acomodando.info.nome || 'o cliente'}
+          <button onClick={() => setAcomodando(null)} className="ml-2 underline">cancelar</button>
+        </p>
+      )}
+      {mostrar && (
+        <div className="mt-1.5 flex flex-col gap-1.5 max-h-56 overflow-y-auto pr-1">
+          {espera.map(r => (
+            <div key={r.id} className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-gray-800 truncate">{r.info.nome || 'Sem nome'}</p>
+                <p className="text-[11px] text-gray-500 truncate">
+                  {r.status === 'confirmada' ? '✓ Confirmada' : 'Aguardando'}{r.info.canal ? ` · ${r.info.canal}` : ''}{r.info.obs ? ` · ${r.info.obs}` : ''}
+                </p>
+              </div>
+              <button onClick={() => setAcomodando(acomodando?.id === r.id ? null : r)}
+                className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold ${acomodando?.id === r.id ? 'bg-orange-100 text-orange-700' : 'bg-gray-900 text-white'}`}>
+                Acomodar
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Grade dos lounges ─────────────────────────────────────────────────────────
 function LoungeGrid({ occ, reservas, update, onReservaUpdate, onEditarReserva, acomodando, setAcomodando }: {
   acomodando: LoungeReserva | null;
@@ -940,35 +983,10 @@ function LoungeGrid({ occ, reservas, update, onReservaUpdate, onEditarReserva, a
   return (
     <>
       {/* Lista de espera: reservas de hoje ainda sem lounge */}
-      {(() => {
-        const espera = reservas.filter(r => r.loungeIdx < 0 && (r.status === 'reserva' || r.status === 'confirmada'));
-        if (!espera.length) return null;
-        return (
-          <div className="mb-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 flex flex-col gap-1.5">
-            <p className="text-[10px] font-bold text-blue-700 uppercase tracking-wider">Lista de espera · {espera.length}</p>
-            {acomodando && (
-              <p className="text-[11px] font-semibold text-orange-700 bg-orange-50 border border-orange-200 rounded-lg px-2 py-1">
-                Toque no lounge livre para acomodar {acomodando.info.nome || 'o cliente'}
-                <button onClick={() => setAcomodando(null)} className="ml-2 underline">cancelar</button>
-              </p>
-            )}
-            {espera.map(r => (
-              <div key={r.id} className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-gray-800 truncate">{r.info.nome || 'Sem nome'}</p>
-                  <p className="text-[11px] text-gray-500 truncate">
-                    {r.status === 'confirmada' ? '✓ Confirmada' : 'Aguardando'}{r.info.canal ? ` · ${r.info.canal}` : ''}{r.info.obs ? ` · ${r.info.obs}` : ''}
-                  </p>
-                </div>
-                <button onClick={() => setAcomodando(acomodando?.id === r.id ? null : r)}
-                  className={`shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold ${acomodando?.id === r.id ? 'bg-orange-100 text-orange-700' : 'bg-gray-900 text-white'}`}>
-                  Acomodar
-                </button>
-              </div>
-            ))}
-          </div>
-        );
-      })()}
+      <ListaEspera
+        espera={reservas.filter(r => r.loungeIdx < 0 && (r.status === 'reserva' || r.status === 'confirmada'))}
+        acomodando={acomodando} setAcomodando={setAcomodando}
+      />
 
       {/* Painel de preview da reserva — aparece ao tocar num lounge reservado */}
       {reservaPreview && (

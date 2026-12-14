@@ -393,6 +393,33 @@ function MiniKPI({
   );
 }
 
+// ── Lista de reservas aguardando lounge (recolhível) ──────────────────────────
+function ListaEsperaOverview({ espera }: { espera: import('../types').LoungeReserva[] }) {
+  const [aberta, setAberta] = useState<boolean | null>(null);
+  if (!espera.length) return null;
+  const mostrar = aberta ?? espera.length <= 3;
+  return (
+    <div className="rounded-lg border border-blue-200 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/20 px-3 py-2">
+      <button onClick={() => setAberta(!mostrar)} className="w-full flex items-center justify-between gap-2">
+        <span className="text-[10px] font-bold text-blue-700 dark:text-blue-300 uppercase tracking-wider">Reservas aguardando lounge · {espera.length}</span>
+        <span className="text-blue-500 text-xs">{mostrar ? '▴' : '▾'}</span>
+      </button>
+      {mostrar && (
+        <ul className="mt-1 flex flex-col gap-1 max-h-40 overflow-y-auto pr-1">
+          {espera.map(r => (
+            <li key={r.id} className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-gray-800 dark:text-gray-100 truncate">{r.info.nome || 'Sem nome'}</span>
+              <span className="shrink-0 text-[10px] text-gray-500 dark:text-gray-400">
+                {r.info.canal || '—'} · {r.status === 'confirmada' ? '✓ confirmada' : 'aguardando'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 // ── Mapa de lounges compacto para mobile ─────────────────────────────────────
 function LoungeMapMini({ lounges }: { lounges: number[] }) {
   return (
@@ -1061,6 +1088,10 @@ export function Overview({ period, goals: _goals, occupancy }: OverviewProps) {
     const loungesVisiveis = occupancy.lounges.slice(0, LOUNGES_EXIBIDOS);
     const loungesTotal = loungesVisiveis.reduce((a, b) => a + b, 0);
     const loungesOcupados = loungesVisiveis.filter(v => v > 0).length;
+    const reservasEspera = (occupancy.reservasHoje ?? []).filter(r => r.loungeIdx < 0 && (r.status === 'reserva' || r.status === 'confirmada'));
+    // reservas já presas a um lounge vazio (legado) também contam
+    const reservadosLegado = new Set((occupancy.reservasHoje ?? []).filter(r => r.loungeIdx >= 0 && r.loungeIdx < LOUNGES_EXIBIDOS && (r.status === 'reserva' || r.status === 'confirmada') && !(occupancy.lounges[r.loungeIdx] > 0)).map(r => r.loungeIdx)).size;
+    const loungesComprometidos = loungesOcupados + reservadosLegado + reservasEspera.length;
     const nacasa       = occupancy.beach + loungesTotal;
 
     const agora = new Date();
@@ -1110,7 +1141,7 @@ export function Overview({ period, goals: _goals, occupancy }: OverviewProps) {
             current={loungesOcupados}
             max={LOUNGES_EXIBIDOS}
             hideMax
-            sublabel={`${loungesOcupados} de ${LOUNGES_EXIBIDOS} lounges`}
+            sublabel={`${loungesComprometidos} de ${LOUNGES_EXIBIDOS} lounges${loungesComprometidos > loungesOcupados ? ` (${loungesOcupados} ocupado${loungesOcupados !== 1 ? 's' : ''} + ${loungesComprometidos - loungesOcupados} reservado${loungesComprometidos - loungesOcupados !== 1 ? 's' : ''})` : ''}`}
             valor={loungesTotal}
             unidade="clientes"
           />
@@ -1118,25 +1149,7 @@ export function Overview({ period, goals: _goals, occupancy }: OverviewProps) {
         </div>
 
         <LoungeMap lounges={occupancy.lounges} loungeObs={occupancy.loungeObs} loungeData={occupancy.loungeData} reservas={occupancy.reservasHoje} />
-        {(() => {
-          const espera = (occupancy.reservasHoje ?? []).filter(r => r.loungeIdx < 0 && (r.status === 'reserva' || r.status === 'confirmada'));
-          if (!espera.length) return null;
-          return (
-            <div className="rounded-lg border border-blue-200 dark:border-blue-700 bg-blue-50 dark:bg-blue-900/20 px-3 py-2">
-              <p className="text-[10px] font-bold text-blue-700 dark:text-blue-300 uppercase tracking-wider mb-1">Reservas aguardando lounge · {espera.length}</p>
-              <ul className="flex flex-col gap-1">
-                {espera.map(r => (
-                  <li key={r.id} className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-gray-800 dark:text-gray-100 truncate">{r.info.nome || 'Sem nome'}</span>
-                    <span className="shrink-0 text-[10px] text-gray-500 dark:text-gray-400">
-                      {r.info.canal || '—'} · {r.status === 'confirmada' ? '✓ confirmada' : 'aguardando'}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          );
-        })()}
+        <ListaEsperaOverview espera={reservasEspera} />
         <AreasBeachCompact />
         {reservasPendentes > 0 && (
           <p className="text-xs font-semibold text-amber-700 bg-amber-50 dark:bg-amber-900/20 dark:text-amber-400 border border-amber-200 dark:border-amber-700 rounded-lg px-3 py-2 text-center">
