@@ -1632,6 +1632,26 @@ export function OccupancyInput() {
             <span className="text-lg text-gray-400 ml-1">/{maxLounges}</span>
           </div>
 
+          {(() => {
+            const total     = SPACE_CONFIGS.lounge.count;
+            const ocupados  = occ.lounges.slice(0, total).filter(v => v > 0).length;
+            const semLounge = reservasAtivas.filter(r => r.loungeIdx < 0).length;
+            const presos    = new Set(reservasAtivas.filter(r => r.loungeIdx >= 0 && !(occ.lounges[r.loungeIdx] > 0)).map(r => r.loungeIdx)).size;
+            const reservados = semLounge + presos;
+            const livres    = Math.max(0, total - ocupados - reservados);
+            return (
+              <div className={`rounded-xl border px-3 py-2 flex items-center justify-between gap-2 ${livres === 0 ? 'bg-red-50 border-red-200' : 'bg-green-50 border-green-200'}`}>
+                <div>
+                  <p className={`text-[10px] font-bold uppercase tracking-wider ${livres === 0 ? 'text-red-700' : 'text-green-700'}`}>Disponíveis para venda</p>
+                  <p className="text-[11px] text-gray-500">{ocupados} ocupado{ocupados !== 1 ? 's' : ''} · {reservados} reservado{reservados !== 1 ? 's' : ''} · {total} no total</p>
+                </div>
+                <p className={`text-3xl font-black tabular-nums leading-none ${livres === 0 ? 'text-red-600' : 'text-green-700'}`}>
+                  {livres}<span className="text-sm font-semibold text-gray-400"> /{total}</span>
+                </p>
+              </div>
+            );
+          })()}
+
           <LoungeGrid
             occ={occ} reservas={reservasAtivas}
             update={update}
