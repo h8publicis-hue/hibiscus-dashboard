@@ -42,6 +42,11 @@ const NOV_2026_SEED        = 224514.00;
 const NOV_2026_SEED_DESC   = 76.00;
 const NOV_2026_SEED_CUTOFF = '2026-11-24';
 
+// Snapshot dezembro/2026 informado pela Moa em 15/12: R$158.248,00 (valor da Paytour, sem descontos à parte).
+// Acumulador v14 recomeça e captura só pedidos aprovados a partir de 16/12.
+const DEC_2026_SEED        = 158248.00;
+const DEC_2026_SEED_CUTOFF = '2026-12-15';
+
 let ptToken = ''; let ptTokenExpiry = 0;
 let memCache: { revenue: number; bruto: number; descontos: number; ts: number } | null = null;
 let inflight: Promise<Fat> | null = null;
@@ -134,7 +139,7 @@ async function computeRevenue(since: string, until: string): Promise<Fat> {
 
   // Acumulador Redis v2 — captura pedidos após o cutoff do seed; remove cancelados/estornados.
   // Seed + acc = total do mês sem dupla contagem.
-  const accKey = `ptf-acc-v13:${month}`;
+  const accKey = `ptf-acc-v14:${month}`;
   const acc = (await kvGet(accKey)) as Record<string, { valor: number; desconto: number }> | null ?? {};
 
   const seeds: Record<string, { amount: number; desc?: number; cutoff: string }> = {
@@ -142,6 +147,7 @@ async function computeRevenue(since: string, until: string): Promise<Fat> {
     '2026-09': { amount: SEPT_2026_SEED, cutoff: SEPT_2026_SEED_CUTOFF },
     '2026-10': { amount: OCT_2026_SEED, desc: OCT_2026_SEED_DESC, cutoff: OCT_2026_SEED_CUTOFF },
     '2026-11': { amount: NOV_2026_SEED, desc: NOV_2026_SEED_DESC, cutoff: NOV_2026_SEED_CUTOFF },
+    '2026-12': { amount: DEC_2026_SEED, cutoff: DEC_2026_SEED_CUTOFF },
   };
   const seedCfg  = seeds[month];
   const seedAmt  = seedCfg?.amount  ?? 0;
@@ -199,7 +205,7 @@ export default async function handler(req: any, res: any) {
   const pad   = (n: number) => String(n).padStart(2, '0');
   const since = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`;
   const until = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate())}`;
-  const key   = `ptf-v27:${since}_${until}`;
+  const key   = `ptf-v28:${since}_${until}`;
 
   if (memCache && Date.now() - memCache.ts < TOTAL_TTL) return res.json({ revenue: memCache.revenue, bruto: memCache.bruto, descontos: memCache.descontos, since, until });
   const kv = await kvGet(key);
