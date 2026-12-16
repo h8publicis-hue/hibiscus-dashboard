@@ -283,7 +283,7 @@ export function QuadroView({ quadro, mes, onDiaClick, grande, onMes, onIrPara, e
         <section className="flex flex-col md:min-h-0">
           <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-[0.6em] md:gap-[1em] mb-[0.5em]">
             <img src="/logo.png" alt="Grupo Hibiscus" className="logo-q h-[2.6em] w-auto justify-self-center md:justify-self-start" />
-            <div className="flex items-baseline justify-center gap-[0.7em] leading-tight">
+            <div className="flex flex-wrap items-baseline justify-center gap-x-[0.7em] gap-y-[0.2em] leading-tight">
               {onMes && <button type="button" onClick={() => onMes(-1)} aria-label="Mês anterior" className="self-center p-[0.2em] rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100"><ChevronLeft size={20} /></button>}
               <h2 className="text-[1.6em] font-semibold">{nomeMes(mes)}</h2>
               {onMes && <button type="button" onClick={() => onMes(1)} aria-label="Próximo mês" className="self-center p-[0.2em] rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100"><ChevronRight size={20} /></button>}
@@ -302,26 +302,26 @@ export function QuadroView({ quadro, mes, onDiaClick, grande, onMes, onIrPara, e
               ))}
             </div>
           </div>
-          {/* Celular: agenda em lista (só dias com algo; na edição, todos os dias) */}
+          {/* Celular: agenda em lista com todos os dias do mês (dias vazios ficam compactos) */}
           <div className="md:hidden flex flex-col gap-[0.4em]">
             {Array.from({ length: total }, (_, i) => i + 1).map(dia => {
               const data = `${mes}-${String(dia).padStart(2, '0')}`;
               const notas = quadro.dias[data] ?? [];
               const feriado = feriados[data];
               const ehHoje = data === hoje;
-              if (!onDiaClick && !notas.length && !feriado && !ehHoje) return null;
+              const vazio = !notas.length && !feriado;
               const Tag = onDiaClick ? 'button' : 'div';
               return (
                 <Tag key={dia} {...(onDiaClick ? { onClick: () => onDiaClick(data), type: 'button' as const } : {})}
-                  className={`flex gap-[0.7em] rounded border p-[0.5em] text-left ${!onDiaClick && data < hoje ? 'opacity-50' : ''} ${ehHoje ? 'border-indigo-500 ring-2 ring-indigo-300' : 'border-slate-200'}`}>
-                  <div className="w-[3.2em] shrink-0 text-center leading-tight">
-                    <div className={`text-[1.3em] font-semibold ${feriado ? 'text-rose-600' : ehHoje ? 'text-indigo-700' : 'text-slate-700'}`}>{dia}</div>
+                  className={`flex gap-[0.7em] rounded border text-left ${vazio && !ehHoje ? 'p-[0.25em] items-center' : 'p-[0.5em]'} ${!onDiaClick && data < hoje ? 'opacity-50' : ''} ${ehHoje ? 'border-indigo-500 ring-2 ring-indigo-300' : 'border-slate-200'}`}>
+                  <div className={`${vazio && !ehHoje ? 'w-[3.2em] flex items-baseline justify-center gap-[0.3em]' : 'w-[3.2em] text-center'} shrink-0 leading-tight`}>
+                    <div className={`${vazio && !ehHoje ? 'text-[1em]' : 'text-[1.3em]'} font-semibold ${feriado ? 'text-rose-600' : ehHoje ? 'text-indigo-700' : 'text-slate-700'}`}>{dia}</div>
                     <div className="text-[0.75em] text-slate-500">{DIAS_SEM[new Date(ano, m - 1, dia).getDay()].slice(0, 3)}</div>
                   </div>
                   <div className="flex-1 min-w-0 flex flex-col gap-[0.25em]">
                     {feriado && <span className="text-[0.8em] text-rose-600 font-medium">{feriado}</span>}
                     {notas.map(n => <span key={n.id} className={`border rounded px-[0.5em] py-[0.15em] text-[0.9em] break-words ${COR_NOTA_CLASSE[n.cor] ?? COR_NOTA_CLASSE.neutro}`}>{n.texto}</span>)}
-                    {!feriado && !notas.length && <span className="text-slate-300 text-[0.85em]">{ehHoje ? 'Hoje' : 'Sem anotações'}</span>}
+                    {vazio && <span className="text-slate-300 text-[0.85em]">{ehHoje ? 'Hoje' : '–'}</span>}
                   </div>
                 </Tag>
               );
