@@ -201,6 +201,31 @@ export default async function handler(req: any, res: any) {
   res.setHeader('Content-Type', 'application/json');
   if (!PT_KEY || !PT_SECRET) return res.json({ revenue: 0 });
 
+  // TEMPORÁRIO (diagnóstico agregado, sem dados pessoais)
+  if (req.query?.debug === '1') {
+    try {
+      const out: any = { paginas: [] as any[], porStatus: {} as any, porCriterio: {} as any };
+      let total = 0; let visto = 0;
+      for (let pg = 1; pg <= 6; pg++) {
+        const page = await paytourGet(`/v2/pedidos?por_pagina=200&pagina=${pg}`) as any;
+        const itens = page?.itens ?? [];
+        out.paginas.push({ pg, n: itens.length, chaves: pg === 1 ? Object.keys(page ?? {}) : undefined, campos: pg === 1 && itens[0] ? Object.keys(itens[0]) : undefined, primeira: itens[0]?.data_hora_pedido, ultima: itens[itens.length - 1]?.data_hora_pedido });
+        for (const o of itens) {
+          const d = String(o.data_hora_pedido ?? '').slice(0, 7);
+          if (d !== '2026-12') continue;
+          const st = String(o.status);
+          const v = parseFloat(o.valor || '0'), dsc = parseFloat(o.desconto || '0');
+          out.porStatus[st] ??= { n: 0, valor: 0, desc: 0 };
+          out.porStatus[st].n++; out.porStatus[st].valor += v; out.porStatus[st].desc += dsc;
+          visto++; total += v;
+        }
+        if (itens.length < 200) break;
+      }
+      out.dezPedidos = visto; out.dezValorTotal = total;
+      return res.json(out);
+    } catch (e: any) { return res.json({ erro: String(e.message ?? e) }); }
+  }
+
   const now   = new Date();
   const pad   = (n: number) => String(n).padStart(2, '0');
   const since = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`;
