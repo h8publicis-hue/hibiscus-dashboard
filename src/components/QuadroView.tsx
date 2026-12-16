@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Moon, Sun, ZoomIn, ZoomOut } from 'lucide-react';
 import { MARES } from '../data/mares';
+import { ACOES_CALENDARIO, TipoAcao } from '../data/calendario2027';
 import { CorNota, CORES_NOTA, NotaDia, Quadro } from '../hooks/useQuadro';
 
 const DIAS_SEM = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -145,6 +146,46 @@ export function useAutoScroll(ref: React.RefObject<HTMLElement>, ativo: boolean)
 // (sequências de dias seguidos, até 11 por página) com setas na barra azul; na TV troca de bloco sozinho.
 const MESES_ABREV = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const LINHAS_MARE = 11;
+
+const ROTULO_ACAO: Record<TipoAcao, { txt: string; cor: string }> = {
+  planejar:        { txt: 'Planejar',        cor: 'bg-amber-100 text-amber-900' },
+  divulgar:        { txt: 'Divulgar',        cor: 'bg-emerald-100 text-emerald-900' },
+  institucional:   { txt: 'Institucional',   cor: 'bg-sky-100 text-sky-900' },
+  'endo-planejar': { txt: 'Equipe · planejar', cor: 'bg-violet-100 text-violet-900' },
+  'endo-produzir': { txt: 'Equipe · artes',  cor: 'bg-violet-100 text-violet-900' },
+  'endo-publicar': { txt: 'Equipe · publicar', cor: 'bg-violet-100 text-violet-900' },
+};
+
+// Ações do Calendário de Datas 2027 que vencem hoje ou nos próximos 14 dias
+function CardAcoes({ hoje }: { hoje: string }) {
+  const lim = new Date(`${hoje}T12:00:00`); lim.setDate(lim.getDate() + 14);
+  const fim = `${lim.getFullYear()}-${String(lim.getMonth() + 1).padStart(2, '0')}-${String(lim.getDate()).padStart(2, '0')}`;
+  const itens = ACOES_CALENDARIO.filter(a => a.data >= hoje && a.data <= fim);
+  const dif = (iso: string) => Math.round((new Date(`${iso}T12:00:00`).getTime() - new Date(`${hoje}T12:00:00`).getTime()) / 86400000);
+  return (
+    <div className="rounded-xl border border-slate-200 overflow-hidden shrink-0">
+      <div className="bg-teal-600 text-white text-center py-[0.3em] font-medium">Próximas ações · Marketing</div>
+      {itens.length === 0
+        ? <p className="text-center text-slate-500 text-[0.85em] py-[0.6em]">Nada para os próximos 14 dias</p>
+        : <ul className="divide-y divide-slate-100">
+            {itens.map((a, i) => {
+              const r = ROTULO_ACAO[a.tipo]; const n = dif(a.data);
+              return (
+                <li key={i} className="px-[0.5em] py-[0.25em]">
+                  <div className="flex items-center gap-[0.4em] text-[0.8em] text-slate-500 tabular-nums">
+                    <span className="font-medium text-slate-700">{a.data.slice(8, 10)}/{a.data.slice(5, 7)}</span>
+                    <span>{n === 0 ? 'hoje' : n === 1 ? 'amanhã' : `em ${n} dias`}</span>
+                    <span className={`ml-auto rounded px-[0.4em] ${r.cor}`}>{r.txt}</span>
+                  </div>
+                  <div className="text-[0.9em] text-slate-800 leading-tight">{a.titulo}</div>
+                  {a.detalhe && <div className="text-[0.75em] text-slate-500 leading-tight">{a.detalhe}</div>}
+                </li>
+              );
+            })}
+          </ul>}
+    </div>
+  );
+}
 
 function CardMare({ hoje, mes, auto }: { hoje: string; mes: string; auto?: boolean }) {
   type Dia = { iso: string; d: Date; m: (typeof MARES)[string] };
@@ -384,6 +425,7 @@ export function QuadroView({ quadro, mes, onDiaClick, grande, onMes, onIrPara, e
               </table>
             </div>
           ))}
+          <CardAcoes hoje={hoje} />
           <CardMare hoje={hoje} mes={mes} auto={grande} />
         </section>
       </div>
