@@ -137,6 +137,45 @@ async function computeRevenue(since: string, until: string): Promise<Fat> {
     return { revenue: total, bruto: total, descontos: 0 };
   }
 
+  // A partir de dez/2026: soma automática de todos os pedidos aprovados do mês (sem valor-base manual).
+  // A API devolve 30 pedidos por página, do mais novo para o mais antigo, e o parâmetro de página é `page`.
+  // Guarda o mapa de pedidos aprovados no Redis; a cada leitura renova só as páginas mais recentes e,
+  // a cada 6 h (ou sem mapa), varre o mês inteiro para pegar cancelamentos antigos.
+  if (month >= '2026-12') {
+    try {
+      const liveKey = `ptf-live-v1:${month}`;
+      const saved = (await kvGet(liveKey)) as { map: Record<string, { v: number; d: number }>; fullTs: number } | null;
+      const full = !saved || Date.now() - saved.fullTs > 6 * 3600_000;
+      const map: Record<string, { v: number; d: number }> = saved?.map ?? {};
+      const maxPages = full ? 90 : 8;
+      let fim = false;
+      for (let ini = 1; ini <= maxPages && !fim; ini += 6) {
+        const lote = await Promise.all(Array.from({ length: Math.min(6, maxPages - ini + 1) }, (_, i) =>
+          paytourGet(`/v2/pedidos?page=${ini + i}`)));
+        for (const page of lote as any[]) {
+          const itens = page?.itens ?? [];
+          if (!itens.length) { fim = true; continue; }
+          for (const o of itens) {
+            const dt = String(o.data_hora_pedido ?? '');
+            if (dt < since) { fim = true; continue; }
+            if (dt.slice(0, 10) > until) continue;
+            const id = String(o.id);
+            if (o.status === 'aprovado' || o.status === 'confirmado') map[id] = { v: parseFloat(o.valor || '0'), d: parseFloat(o.desconto || '0') };
+            else delete map[id];
+          }
+        }
+      }
+      if (full && !fim) throw new Error('mês não terminou de paginar');
+      await kvSet(liveKey, { map, fullTs: full ? Date.now() : saved!.fullTs }, ACC_TTL);
+      const vals = Object.values(map);
+      const bruto = vals.reduce((t, x) => t + x.v, 0);
+      console.log(`[fat] ${month}: ao vivo ${vals.length} pedidos aprovados (${full ? 'varredura completa' : 'incremental'}) = R$${bruto.toFixed(2)}`);
+      return { revenue: bruto, bruto, descontos: 0 };
+    } catch (e: any) {
+      console.warn(`[fat] ${month}: soma ao vivo falhou (${e.message}) — usando valor-base + acumulador`);
+    }
+  }
+
   // Acumulador Redis v2 — captura pedidos após o cutoff do seed; remove cancelados/estornados.
   // Seed + acc = total do mês sem dupla contagem.
   const accKey = `ptf-acc-v16:${month}`;
@@ -201,38 +240,11 @@ export default async function handler(req: any, res: any) {
   res.setHeader('Content-Type', 'application/json');
   if (!PT_KEY || !PT_SECRET) return res.json({ revenue: 0 });
 
-  // TEMPORÁRIO (diagnóstico agregado, sem dados pessoais)
-  if (req.query?.debug === '1') {
-    try {
-      const out: any = { porStatus: {}, porDia: {} };
-      let pgs = 0; let fim = false;
-      for (let ini = 1; ini <= 60 && !fim; ini += 6) {
-        const lote = await Promise.all(Array.from({ length: 6 }, (_, i) => paytourGet(`/v2/pedidos?page=${ini + i}`).catch(() => null)));
-        for (const page of lote as any[]) {
-          pgs++;
-          const itens = page?.itens ?? [];
-          if (!itens.length) { fim = true; continue; }
-          for (const o of itens) {
-            const dt = String(o.data_hora_pedido ?? '');
-            if (dt.slice(0, 7) !== '2026-12') { if (dt < '2026-12') fim = true; continue; }
-            const st = String(o.status);
-            const v = parseFloat(o.valor || '0'), dsc = parseFloat(o.desconto || '0'), est = parseFloat(o.valor_estornado || '0');
-            const e = (out.porStatus[st] ??= { n: 0, valor: 0, desc: 0, estorno: 0 });
-            e.n++; e.valor += v; e.desc += dsc; e.estorno += est;
-            if (st === 'aprovado' || st === 'confirmado') { const d = dt.slice(0, 10); out.porDia[d] = (out.porDia[d] ?? 0) + v; }
-          }
-        }
-      }
-      out.paginas = pgs;
-      return res.json(out);
-    } catch (e: any) { return res.json({ erro: String(e.message ?? e) }); }
-  }
-
   const now   = new Date();
   const pad   = (n: number) => String(n).padStart(2, '0');
   const since = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`;
   const until = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate())}`;
-  const key   = `ptf-v30:${since}_${until}`;
+  const key   = `ptf-v31:${since}_${until}`;
 
   // ?force=1 (botão "atualizar"): ignora o cache, mas no máx. 1 consulta à Paytour a cada 20 s
   const forcar = req.query?.force === '1' && !(memCache && Date.now() - memCache.ts < 20_000);
