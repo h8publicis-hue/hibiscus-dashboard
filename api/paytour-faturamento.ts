@@ -204,15 +204,26 @@ export default async function handler(req: any, res: any) {
   // TEMPORÁRIO (diagnóstico agregado, sem dados pessoais)
   if (req.query?.debug === '1') {
     try {
-      const out: any = {};
-      const p1 = await paytourGet('/v2/pedidos') as any;
-      out.info = p1?.info;
-      for (const q of ['page=2', 'pagina=2&por_pagina=30', 'offset=30', 'limite=100', 'limit=100', 'por_pagina=100&pagina=1', 'data_inicio=2026-12-01&data_fim=2026-12-31', 'de=2026-12-01&ate=2026-12-31']) {
-        const r = await paytourGet(`/v2/pedidos?${q}`) as any;
-        const it = r?.itens ?? [];
-        out[q] = { n: it.length, primeira: it[0]?.id, ultima: it[it.length - 1]?.id, info: r?.info };
+      const out: any = { porStatus: {}, porDia: {} };
+      let pgs = 0; let fim = false;
+      for (let ini = 1; ini <= 60 && !fim; ini += 6) {
+        const lote = await Promise.all(Array.from({ length: 6 }, (_, i) => paytourGet(`/v2/pedidos?page=${ini + i}`).catch(() => null)));
+        for (const page of lote as any[]) {
+          pgs++;
+          const itens = page?.itens ?? [];
+          if (!itens.length) { fim = true; continue; }
+          for (const o of itens) {
+            const dt = String(o.data_hora_pedido ?? '');
+            if (dt.slice(0, 7) !== '2026-12') { if (dt < '2026-12') fim = true; continue; }
+            const st = String(o.status);
+            const v = parseFloat(o.valor || '0'), dsc = parseFloat(o.desconto || '0'), est = parseFloat(o.valor_estornado || '0');
+            const e = (out.porStatus[st] ??= { n: 0, valor: 0, desc: 0, estorno: 0 });
+            e.n++; e.valor += v; e.desc += dsc; e.estorno += est;
+            if (st === 'aprovado' || st === 'confirmado') { const d = dt.slice(0, 10); out.porDia[d] = (out.porDia[d] ?? 0) + v; }
+          }
+        }
       }
-      out.base = { primeira: p1?.itens?.[0]?.id, ultima: p1?.itens?.[p1.itens.length - 1]?.id };
+      out.paginas = pgs;
       return res.json(out);
     } catch (e: any) { return res.json({ erro: String(e.message ?? e) }); }
   }
