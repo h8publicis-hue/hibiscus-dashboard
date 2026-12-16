@@ -44,8 +44,8 @@ const NOV_2026_SEED_CUTOFF = '2026-11-24';
 
 // Snapshot dezembro/2026 informado pela Moa em 15/12: R$158.248,00 (valor da Paytour, sem descontos à parte).
 // Acumulador v14 recomeça e captura só pedidos aprovados a partir de 16/12.
-const DEC_2026_SEED        = 165780.00;
-const DEC_2026_SEED_CUTOFF = '2026-12-15';
+const DEC_2026_SEED        = 171660.40;
+const DEC_2026_SEED_CUTOFF = '2026-12-16';
 
 let ptToken = ''; let ptTokenExpiry = 0;
 let memCache: { revenue: number; bruto: number; descontos: number; ts: number } | null = null;
@@ -139,7 +139,7 @@ async function computeRevenue(since: string, until: string): Promise<Fat> {
 
   // Acumulador Redis v2 — captura pedidos após o cutoff do seed; remove cancelados/estornados.
   // Seed + acc = total do mês sem dupla contagem.
-  const accKey = `ptf-acc-v15:${month}`;
+  const accKey = `ptf-acc-v16:${month}`;
   const acc = (await kvGet(accKey)) as Record<string, { valor: number; desconto: number }> | null ?? {};
 
   const seeds: Record<string, { amount: number; desc?: number; cutoff: string }> = {
@@ -205,7 +205,7 @@ export default async function handler(req: any, res: any) {
   const pad   = (n: number) => String(n).padStart(2, '0');
   const since = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`;
   const until = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate())}`;
-  const key   = `ptf-v29:${since}_${until}`;
+  const key   = `ptf-v30:${since}_${until}`;
 
   // ?force=1 (botão "atualizar"): ignora o cache, mas no máx. 1 consulta à Paytour a cada 20 s
   const forcar = req.query?.force === '1' && !(memCache && Date.now() - memCache.ts < 20_000);
