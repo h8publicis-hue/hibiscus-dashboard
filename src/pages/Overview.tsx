@@ -1,4 +1,4 @@
-import { Users, Star, Target, MessageSquare, Smile, Info, Megaphone, X, Check, Pencil, Waves } from 'lucide-react';
+import { Users, Star, Target, MessageSquare, Smile, Info, Megaphone, X, Check, Pencil, Waves, RefreshCw } from 'lucide-react';
 import { ReviewsTicker } from '../components/ReviewsTicker';
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useSurveyMonkey } from '../hooks/useSurveyMonkey';
@@ -601,7 +601,7 @@ export function Overview({ period, goals: _goals, occupancy }: OverviewProps) {
   }, []);
   const { chamadas, loading: chamadasL } = useChamadas();
   const { validacao: escalaValidacao, garconsDia, totalHoje: totalGarcons, totalLounge: totalGarconsLounge, totalBeach: totalGarconsBeach, totalEscala, totalAtivos } = useEscalaHoje();
-  const { revenue: monthRevRaw, bruto: monthBruto, descontos: monthDesc, loading: monthRevL, ts: monthRevTs } = useMonthRevenue();
+  const { revenue: monthRevRaw, bruto: monthBruto, descontos: monthDesc, loading: monthRevL, ts: monthRevTs, refreshing: monthRefreshing, refresh: refreshMonth } = useMonthRevenue();
   const { data: absData, loading: absL } = useReceitaABS();
 
 
@@ -689,6 +689,15 @@ export function Overview({ period, goals: _goals, occupancy }: OverviewProps) {
         <h2 className="text-xs font-semibold text-gray-800 dark:text-white uppercase tracking-wider">
           Paytour — {monthName(0)}
         </h2>
+        <button
+          onClick={refreshMonth}
+          disabled={monthRefreshing}
+          title="Atualizar agora"
+          aria-label="Atualizar faturamento agora"
+          className="ml-auto p-1 rounded text-gray-400 hover:text-brand-600 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-60"
+        >
+          <RefreshCw size={13} className={monthRefreshing ? 'animate-spin' : ''} />
+        </button>
       </div>
       {monthRevL
         ? <div className="space-y-2"><div className="h-6 w-32 bg-gray-200 dark:bg-gray-600 rounded animate-pulse" /><div className="h-2 w-full bg-gray-200 dark:bg-gray-600 rounded animate-pulse" /></div>

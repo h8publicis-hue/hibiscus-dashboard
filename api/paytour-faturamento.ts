@@ -207,8 +207,10 @@ export default async function handler(req: any, res: any) {
   const until = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate())}`;
   const key   = `ptf-v29:${since}_${until}`;
 
-  if (memCache && Date.now() - memCache.ts < TOTAL_TTL) return res.json({ revenue: memCache.revenue, bruto: memCache.bruto, descontos: memCache.descontos, since, until });
-  const kv = await kvGet(key);
+  // ?force=1 (botão "atualizar"): ignora o cache, mas no máx. 1 consulta à Paytour a cada 20 s
+  const forcar = req.query?.force === '1' && !(memCache && Date.now() - memCache.ts < 20_000);
+  if (!forcar && memCache && Date.now() - memCache.ts < TOTAL_TTL) return res.json({ revenue: memCache.revenue, bruto: memCache.bruto, descontos: memCache.descontos, since, until });
+  const kv = forcar ? null : await kvGet(key);
   if (kv && Date.now() - kv.ts < TOTAL_TTL) { memCache = kv; return res.json({ revenue: kv.revenue, bruto: kv.bruto, descontos: kv.descontos, since, until }); }
 
   if (inflight) {
