@@ -168,33 +168,33 @@ function CardProximasTarifas({ tarifas, hoje }: { tarifas: GrupoTarifa[]; hoje: 
   if (!casas.length) return null;
   return (
     <div className="rounded-xl border border-slate-200 overflow-hidden shrink-0">
-      <div className="bg-indigo-600 text-white text-center py-[0.3em] font-medium">Próximas tarifas</div>
+      <div className="bg-indigo-600 text-white text-center py-[0.15em] font-medium">Próximas tarifas</div>
       {casas.map((c, ci) => {
         const x = c.lista[n % c.lista.length];
         const d = dif(x.de!);
         const nome = x.g.nome.replace(/^Tarifa · (Hibiscus|Mar e Cia) · /, '').replace(/^Tarifa · /, '');
         return (
           <div key={c.id} className={ci > 0 ? 'border-t border-slate-200' : ''}>
-            <div className="flex items-center gap-[0.5em] px-[0.5em] pt-[0.35em]">
+            <div className="flex items-center gap-[0.5em] px-[0.5em] pt-[0.2em]">
               <span className="rounded bg-indigo-100 text-indigo-800 font-bold text-[0.85em] px-[0.5em] py-[0.05em]">{c.sigla}</span>
               <span className="font-medium leading-tight min-w-0 truncate">{nome}</span>
               {d <= 7 && <span className="ml-auto shrink-0 rounded bg-amber-100 text-amber-900 text-[0.75em] font-semibold px-[0.5em] py-[0.1em]">{d === 1 ? 'muda amanhã' : `muda em ${d} dias`}</span>}
             </div>
             <div className="px-[0.5em] text-slate-500 text-[0.8em] leading-tight">{br(x.de!)}{x.ate ? ` a ${br(x.ate)}` : ''}{d > 7 ? ` · em ${d} dias` : ''}</div>
             <table className="w-full text-[0.9em] tabular-nums">
-              <thead><tr className="text-slate-400 text-[0.8em]"><th /><th className="font-normal text-right px-[0.4em]">Cartão</th><th className="font-normal text-right pl-[0.4em] pr-[0.8em]">Pix</th></tr></thead>
+              
               <tbody>
                 {x.g.itens.map((it, k) => (
                   <tr key={k} className="border-t border-slate-100">
-                    <td className="px-[0.5em] py-[0.1em] text-slate-700">{it.nome}</td>
-                    <td className="px-[0.4em] py-[0.1em] text-right font-medium">{it.cartao || '–'}</td>
-                    <td className="pl-[0.4em] pr-[0.8em] py-[0.1em] text-right font-medium">{it.pix || '–'}</td>
+                    <td className="px-[0.5em] py-[0.03em] text-slate-700 leading-tight">{it.nome}</td>
+                    <td className="px-[0.4em] py-[0.03em] text-right font-medium">{it.cartao || '–'}</td>
+                    <td className="pl-[0.4em] pr-[0.8em] py-[0.03em] text-right font-medium">{it.pix || '–'}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {c.lista.length > 1 && (
-              <div className="flex justify-center gap-[0.3em] pb-[0.3em]">
+              <div className="flex justify-center gap-[0.3em] pb-[0.2em]">
                 {c.lista.map((_, k) => <span key={k} className={`h-[0.35em] w-[0.35em] rounded-full ${k === n % c.lista.length ? 'bg-indigo-600' : 'bg-slate-300'}`} />)}
               </div>
             )}
@@ -464,25 +464,25 @@ export function QuadroView({ quadro, mes, onDiaClick, grande, onMes, onIrPara, e
         </div>
 
         {/* Tarifas, próximas tarifas e maré: coluna exclusiva */}
-        <section className="flex flex-col gap-[0.8em] md:min-h-0 md:overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <section className="flex flex-col gap-[0.45em] md:min-h-0 md:overflow-y-auto text-[0.85em] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {tarifasVisiveis(quadro.tarifas, hoje).map(g => (
             <div key={g.nome} className="rounded-xl border border-slate-200 overflow-hidden shrink-0">
-              <div className="bg-teal-600 text-white text-center py-[0.3em] font-medium">{g.nome}</div>
-              {(g.de || g.ate) && <div className="text-center text-slate-500 text-[0.8em] pt-[0.2em]">Vigência {g.de}{g.ate ? ` a ${g.ate}` : ''}</div>}
+              <div className="bg-teal-600 text-white text-center py-[0.15em] font-medium">{g.nome}</div>
+              {(g.de || g.ate) && <div className="text-center text-slate-500 text-[0.8em] leading-tight pt-[0.1em]">Vigência {g.de}{g.ate ? ` a ${g.ate}` : ''}</div>}
               <table className="w-full text-[0.9em] tabular-nums">
                 <thead>
                   <tr className="text-slate-500">
-                    <th className="text-left font-normal px-[0.5em] py-[0.2em]"> </th>
-                    <th className="font-normal px-[0.4em] py-[0.2em] text-right">Cartão</th>
-                    <th className="font-normal pl-[0.4em] pr-[0.8em] py-[0.2em] text-right">Pix</th>
+                    <th className="text-left font-normal px-[0.5em] py-[0.05em]"> </th>
+                    <th className="font-normal px-[0.4em] py-[0.05em] text-right text-[0.8em]">Cartão</th>
+                    <th className="font-normal pl-[0.4em] pr-[0.8em] py-[0.05em] text-right text-[0.8em]">Pix</th>
                   </tr>
                 </thead>
                 <tbody>
                   {g.itens.map((it, i) => (
                     <tr key={i} className="border-t border-slate-100">
-                      <td className="px-[0.5em] py-[0.15em] text-slate-700">{it.nome}</td>
-                      <td className="px-[0.4em] py-[0.15em] text-right font-medium">{it.cartao || '–'}</td>
-                      <td className="pl-[0.4em] pr-[0.8em] py-[0.15em] text-right font-medium">{it.pix || '–'}</td>
+                      <td className="px-[0.5em] py-[0.04em] text-slate-700 leading-tight">{it.nome}</td>
+                      <td className="px-[0.4em] py-[0.04em] text-right font-medium">{it.cartao || '–'}</td>
+                      <td className="pl-[0.4em] pr-[0.8em] py-[0.04em] text-right font-medium">{it.pix || '–'}</td>
                     </tr>
                   ))}
                 </tbody>
