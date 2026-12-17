@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
 import { useQuadro, Quadro as QuadroT, CORES_NOTA, CorNota, NotaDia } from '../hooks/useQuadro';
+import { PrevisaoEditor } from './Previsao';
 import { QuadroView, COR_NOTA_CLASSE, hojeBRT, useAutoScroll } from '../components/QuadroView';
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -231,6 +232,7 @@ export function Quadro() {
   const [trocando, setTrocando] = useState(false);
   const [nova, setNova] = useState('');
   const [msgTroca, setMsgTroca] = useState('');
+  const [aba, setAba] = useState<'quadro' | 'previsao'>('quadro');
 
   // Reabre sem pedir senha de novo enquanto a aba estiver aberta
   useEffect(() => {
@@ -272,7 +274,12 @@ export function Quadro() {
   }
   return (
     <>
-      <div className="px-4 pt-3 max-w-[1500px] mx-auto flex justify-end">
+      <div className="px-4 pt-3 max-w-[1500px] mx-auto flex items-center justify-between gap-2">
+        <div className="flex gap-1 text-sm">
+          {([['quadro', 'Quadro de avisos'], ['previsao', 'Previsão de ocupação']] as const).map(([id, nome]) => (
+            <button key={id} onClick={() => setAba(id)} className={`px-3 py-1 rounded-full border ${aba === id ? 'bg-indigo-700 text-white border-indigo-700' : 'border-slate-300 text-slate-600'}`}>{nome}</button>
+          ))}
+        </div>
         {trocando ? (
           <form onSubmit={trocar} className="flex items-center gap-2 text-sm">
             <input type="password" value={nova} onChange={e => setNova(e.target.value)} placeholder="Nova senha do Quadro" className="border border-slate-300 rounded px-2 py-1 bg-white" />
@@ -282,7 +289,7 @@ export function Quadro() {
           </form>
         ) : <button onClick={() => setTrocando(true)} className="text-xs text-slate-500 underline">Trocar senha do Quadro</button>}
       </div>
-      <Quadro_ />
+      {aba === 'quadro' ? <Quadro_ /> : <PrevisaoEditor />}
     </>
   );
 }

@@ -82,6 +82,7 @@ import { Lider }         from './pages/Lider';
 import { EscalaPublica } from './pages/EscalaPublica';
 import { TvGrade } from './pages/TvGrade';
 import { Quadro, QuadroTv } from './pages/Quadro';
+import { PrevisaoTv } from './pages/Previsao';
 import { GoalEditor } from './components/GoalEditor';
 import { BottomNav } from './components/BottomNav';
 import { Period, ApiStatus } from './types';
@@ -269,6 +270,7 @@ export default function App() {
         <Route path="/mapa-kds"      element={<MapaKds />} />
         <Route path="/tv"            element={<TvGrade />} />
         <Route path="/quadro-tv"     element={<QuadroTv />} />
+        <Route path="/previsao"      element={<PrevisaoTv />} />
         <Route path="/mapa-ocupacao" element={<MapaOcupacaoPublica />} />
         <Route path="/*"             element={<ProtectedDashboard />} />
       </Routes>

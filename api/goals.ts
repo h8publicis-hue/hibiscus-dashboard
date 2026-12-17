@@ -234,6 +234,37 @@ export default async function handler(req: any, res: any) {
     }
   }
 
+  // ── Previsão de ocupação (calendário preenchido à mão) ───────────────────────
+  if (type === 'previsao') {
+    if (req.method === 'GET') {
+      const stored = await kvGet('dashboard:previsao');
+      return res.json({ previsao: stored ?? null });
+    }
+    if (req.method === 'POST') {
+      const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {};
+      const cfg = ((await kvGet('dashboard:config')) ?? {}) as any;
+      const senhaQuadro = String(cfg.quadroPassword ?? cfg.adminPassword ?? 'Admin@!$');
+      if (String(body.senha ?? '') !== senhaQuadro) return res.status(401).json({ ok: false, erro: 'Senha incorreta' });
+      const CANAIS = ['paytour', 'luck', 'navio', 'diretoria', 'agenda'];
+      const n = (v: unknown) => Math.min(99999, Math.max(0, Math.round(Number(v) || 0)));
+      const dias: Record<string, any> = {};
+      for (const [k, v] of Object.entries((body.previsao?.dias ?? {}) as Record<string, any>).slice(0, 800)) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
+        const canais: Record<string, any> = {};
+        for (const c of CANAIS) {
+          const x = v?.canais?.[c] ?? {};
+          const item = { beach: n(x.beach), loungeQtd: n(x.loungeQtd), loungePessoas: n(x.loungePessoas) };
+          if (item.beach || item.loungeQtd || item.loungePessoas) canais[c] = item;
+        }
+        const obs = String(v?.obs ?? '').slice(0, 200);
+        if (Object.keys(canais).length || obs) dias[k] = { canais, obs };
+      }
+      const clean = { dias, atualizadoEm: Date.now() };
+      await kvSet('dashboard:previsao', clean);
+      return res.json({ ok: true, previsao: clean });
+    }
+  }
+
   // ── Quadro de Avisos (calendário, importante, KPIs, tarifas) ─────────────────
   if (type === 'quadro') {
     if (req.method === 'GET') {
