@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { CANAIS_PREVISAO, CAPACIDADE, DiaPrevisao, Previsao, QtdCanal, totaisDia, usePrevisao } from '../hooks/usePrevisao';
 import { hojeBRT, nomeMes } from '../components/QuadroView';
 
@@ -38,6 +38,56 @@ function ResumoDia({ d }: { d?: DiaPrevisao }) {
   );
 }
 
+function CartaoDiaMobile({ dia, data, semana, d, ehHoje, onDiaClick }: { dia: number; data: string; semana: string; d?: DiaPrevisao; ehHoje: boolean; onDiaClick?: (data: string) => void }) {
+  const [aberto, setAberto] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const t = totaisDia(d);
+  const tem = !!(t.beach || t.loungeQtd || t.loungePessoas);
+  const canais = CANAIS_PREVISAO.filter(c => d?.canais?.[c.id]);
+  useEffect(() => { if (ehHoje) ref.current?.scrollIntoView({ block: 'center' }); }, [ehHoje]);
+  const clique = () => { if (onDiaClick) onDiaClick(data); else if (tem) setAberto(o => !o); };
+  return (
+    <div ref={ref} className={`rounded-xl border ${ehHoje ? 'border-indigo-500 ring-2 ring-indigo-300' : 'border-slate-200'} ${!tem && !ehHoje ? 'bg-slate-50/60' : 'bg-white'}`}>
+      <button type="button" onClick={clique} className="w-full flex items-center gap-3 p-3 text-left min-h-[3.5rem]">
+        <div className="w-12 shrink-0 text-center leading-tight">
+          <div className={`text-2xl font-semibold ${ehHoje ? 'text-indigo-700' : 'text-slate-700'}`}>{dia}</div>
+          <div className="text-xs text-slate-500">{semana}</div>
+        </div>
+        {tem ? (
+          <div className="flex-1 grid grid-cols-2 gap-4 min-w-0">
+            <div>
+              <div className="text-xs text-slate-500">Beach</div>
+              <div className="text-lg font-semibold tabular-nums leading-tight">{fmt(t.beach)}</div>
+              <Barra valor={t.beach} max={CAPACIDADE.beach} />
+            </div>
+            <div>
+              <div className="text-xs text-slate-500">Lounges</div>
+              <div className="text-lg font-semibold tabular-nums leading-tight">{t.loungeQtd}<span className="text-sm font-normal text-slate-500">/{CAPACIDADE.lounges}</span></div>
+              <Barra valor={t.loungeQtd} max={CAPACIDADE.lounges} />
+              {t.loungePessoas > 0 && <div className="text-xs text-slate-500 tabular-nums mt-0.5">{fmt(t.loungePessoas)} pess.</div>}
+            </div>
+          </div>
+        ) : <span className="flex-1 text-sm text-slate-300">{ehHoje ? 'Hoje · sem previsão' : 'Sem previsão'}</span>}
+        {!onDiaClick && tem && <ChevronDown size={18} className={`shrink-0 text-slate-400 transition-transform ${aberto ? 'rotate-180' : ''}`} />}
+      </button>
+      {d?.obs && <div className="px-3 pb-2 -mt-1 text-sm text-slate-600 break-words">{d.obs}</div>}
+      {aberto && !onDiaClick && (
+        <div className="border-t border-slate-100 px-3 py-2 text-sm">
+          <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 gap-y-1 tabular-nums">
+            <span /><span className="text-xs text-slate-500 text-right">Beach</span><span className="text-xs text-slate-500 text-right">Lounges</span><span className="text-xs text-slate-500 text-right">Pess.</span>
+            {canais.map(c => { const q = d!.canais[c.id]!; return [
+              <span key={c.id} className="text-slate-700">{c.nome}</span>,
+              <span key={c.id + 'b'} className="text-right">{q.beach || '–'}</span>,
+              <span key={c.id + 'l'} className="text-right">{q.loungeQtd || '–'}</span>,
+              <span key={c.id + 'p'} className="text-right">{q.loungePessoas || '–'}</span>,
+            ]; })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Calendario({ previsao, mes, onDiaClick }: { previsao: Previsao; mes: string; onDiaClick?: (data: string) => void }) {
   const hoje = hojeBRT();
   const [a, m] = mes.split('-').map(Number);
@@ -65,21 +115,11 @@ function Calendario({ previsao, mes, onDiaClick }: { previsao: Previsao; mes: st
           );
         })}
       </div>
-      {/* Celular: um dia por linha, todos os dias do mês */}
-      <div className="md:hidden flex flex-col gap-[0.4em]">
-        {Array.from({ length: total }, (_, i) => i + 1).map(dia => {
-          const data = `${mes}-${String(dia).padStart(2, '0')}`;
-          const ehHoje = data === hoje;
-          return (
-            <Tag key={dia} {...props(data)} className={`flex gap-[0.7em] rounded border p-[0.5em] text-left ${ehHoje ? 'border-indigo-500 ring-2 ring-indigo-300' : 'border-slate-200'}`}>
-              <div className="w-[3.2em] shrink-0 text-center leading-tight">
-                <div className={`text-[1.3em] font-semibold ${ehHoje ? 'text-indigo-700' : 'text-slate-700'}`}>{dia}</div>
-                <div className="text-[0.75em] text-slate-500">{DIAS_SEM[new Date(a, m - 1, dia).getDay()]}</div>
-              </div>
-              <div className="flex-1 min-w-0"><ResumoDia d={previsao.dias[data]} /></div>
-            </Tag>
-          );
-        })}
+      {/* Celular: um cartão por dia (toque para ver os canais) */}
+      <div className="md:hidden flex flex-col gap-2">
+        {Array.from({ length: total }, (_, i) => i + 1).map(dia => (
+          <CartaoDiaMobile key={dia} dia={dia} data={`${mes}-${String(dia).padStart(2, '0')}`} semana={DIAS_SEM[new Date(a, m - 1, dia).getDay()]} d={previsao.dias[`${mes}-${String(dia).padStart(2, '0')}`]} ehHoje={`${mes}-${String(dia).padStart(2, '0')}` === hoje} onDiaClick={onDiaClick} />
+        ))}
       </div>
     </>
   );
@@ -99,24 +139,26 @@ function EditorDia({ data, dia, onClose, onSave }: { data: string; dia?: DiaPrev
           <h3 className="font-semibold">Previsão de {data.split('-').reverse().join('/')}</h3>
           <button onClick={onClose} aria-label="Fechar"><X size={18} /></button>
         </div>
-        <div className="grid grid-cols-[1fr_5.5em_5.5em_5.5em] gap-x-2 gap-y-1.5 items-center text-sm">
-          <span />
-          <span className="text-xs text-slate-500 text-right">Beach (pess.)</span>
-          <span className="text-xs text-slate-500 text-right">Lounges (qtd)</span>
-          <span className="text-xs text-slate-500 text-right">Lounge (pess.)</span>
+        <div className="space-y-2">
           {CANAIS_PREVISAO.map(c => {
             const q = (canais as any)[c.id] as QtdCanal | undefined;
-            return [
-              <span key={c.id}>{c.nome}</span>,
-              ...(['beach', 'loungeQtd', 'loungePessoas'] as const).map(campo => (
-                <input key={c.id + campo} className={inp} inputMode="numeric" value={q?.[campo] ? q[campo] : ''} placeholder="0" onChange={e => set(c.id, campo, e.target.value)} />
-              )),
-            ];
+            return (
+              <div key={c.id} className="rounded-lg border border-slate-200 p-2">
+                <div className="text-sm font-medium mb-1">{c.nome}</div>
+                <div className="grid grid-cols-3 gap-2">
+                  {([['beach', 'Beach (pess.)'], ['loungeQtd', 'Lounges (qtd)'], ['loungePessoas', 'Lounge (pess.)']] as const).map(([campo, rot]) => (
+                    <label key={campo} className="block">
+                      <span className="block text-[11px] text-slate-500 leading-tight mb-0.5">{rot}</span>
+                      <input className={inp + ' !py-2 text-base'} inputMode="numeric" value={q?.[campo] ? q[campo] : ''} placeholder="0" onChange={e => set(c.id, campo, e.target.value)} />
+                    </label>
+                  ))}
+                </div>
+              </div>
+            );
           })}
-          <span className="font-semibold border-t pt-1">Total</span>
-          <span className="font-semibold text-right border-t pt-1 tabular-nums">{fmt(t.beach)}</span>
-          <span className="font-semibold text-right border-t pt-1 tabular-nums">{t.loungeQtd}</span>
-          <span className="font-semibold text-right border-t pt-1 tabular-nums">{fmt(t.loungePessoas)}</span>
+          <div className="grid grid-cols-3 gap-2 text-sm font-semibold tabular-nums border-t pt-2">
+            <span>Beach: {fmt(t.beach)}</span><span>Lounges: {t.loungeQtd}</span><span>Pess.: {fmt(t.loungePessoas)}</span>
+          </div>
         </div>
         <input className="border border-slate-300 rounded px-2 py-1 text-sm bg-white w-full" value={obs} maxLength={200} placeholder="Observação (opcional)" onChange={e => setObs(e.target.value)} />
         <div className="flex justify-end gap-2 pt-1">
@@ -175,12 +217,14 @@ export function PrevisaoTv() {
     return () => clearTimeout(id);
   }, [mes]);
   return (
-    <div ref={raiz} className="fixed inset-0 overflow-y-auto bg-white p-4 flex flex-col">
-      <div className="flex items-center justify-center gap-3 mb-3 shrink-0">
-        <img src="/logo.png" alt="Grupo Hibiscus" className="h-10 w-auto mr-2" />
-        <button onClick={() => setMes(mover(mes, -1))} aria-label="Mês anterior" className="p-1 rounded text-slate-500 hover:bg-slate-100"><ChevronLeft size={22} /></button>
-        <h1 className="text-2xl font-semibold">Previsão de ocupação · {nomeMes(mes)}</h1>
-        <button onClick={() => setMes(mover(mes, 1))} aria-label="Próximo mês" className="p-1 rounded text-slate-500 hover:bg-slate-100"><ChevronRight size={22} /></button>
+    <div ref={raiz} className="fixed inset-0 overflow-y-auto bg-white p-3 md:p-4 flex flex-col">
+      <div className="flex flex-col md:flex-row items-center justify-center gap-2 md:gap-3 mb-3 shrink-0">
+        <img src="/logo.png" alt="Grupo Hibiscus" className="h-10 w-auto md:mr-2 object-contain" />
+        <div className="flex items-center justify-center gap-2 w-full md:w-auto">
+          <button onClick={() => setMes(mover(mes, -1))} aria-label="Mês anterior" className="p-2 rounded text-slate-500 hover:bg-slate-100 shrink-0"><ChevronLeft size={22} /></button>
+          <h1 className="text-lg md:text-2xl font-semibold text-center leading-tight flex-1 md:flex-none min-w-0">Previsão de ocupação<br className="md:hidden" /><span className="hidden md:inline"> · </span>{nomeMes(mes)}</h1>
+          <button onClick={() => setMes(mover(mes, 1))} aria-label="Próximo mês" className="p-2 rounded text-slate-500 hover:bg-slate-100 shrink-0"><ChevronRight size={22} /></button>
+        </div>
       </div>
       <Calendario previsao={previsao} mes={mes} />
       <p className="text-center text-xs text-slate-400 mt-2 shrink-0">Beach em pessoas (capacidade {CAPACIDADE.beach}) · Lounges em quantidade (de {CAPACIDADE.lounges}) e pessoas</p>
