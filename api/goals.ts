@@ -313,8 +313,8 @@ export default async function handler(req: any, res: any) {
             nome: s(l?.nome, 40), semanal: num(l?.semanal), mes: num(l?.mes), meta: num(l?.meta),
           })).filter((l: any) => l.nome),
         })),
-        tarifas: (Array.isArray(q.tarifas) ? q.tarifas : []).slice(0, 4).map((g: any) => ({
-          nome: s(g?.nome, 40), de: s(g?.de, 10), ate: s(g?.ate, 10),
+        tarifas: (Array.isArray(q.tarifas) ? q.tarifas : []).slice(0, 40).map((g: any) => ({
+          nome: s(g?.nome, 50), de: s(g?.de, 10), ate: s(g?.ate, 10), casa: g?.casa === 'hmec' ? 'hmec' : g?.casa === 'hbc' ? 'hbc' : undefined,
           itens: (Array.isArray(g?.itens) ? g.itens : []).slice(0, 24)
             .map((i: any) => ({ nome: s(i?.nome, 40), cartao: s(i?.cartao, 12), pix: s(i?.pix, 12) }))
             .filter((i: any) => i.nome),

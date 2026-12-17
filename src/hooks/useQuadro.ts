@@ -6,7 +6,51 @@ export interface Importante { id: string; texto: string }
 export interface LinhaKpi { nome: string; semanal: number; mes: number; meta: number }
 export interface BlocoKpi { nome: string; linhas: LinhaKpi[] }
 export interface ItemTarifa { nome: string; cartao: string; pix: string }
-export interface GrupoTarifa { nome: string; de: string; ate: string; itens: ItemTarifa[] }
+export interface GrupoTarifa { nome: string; de: string; ate: string; itens: ItemTarifa[]; casa?: 'hbc' | 'hmec' }
+
+// ── Tarifas por período ──────────────────────────────────────────────────────
+export const casaDaTarifa = (g: GrupoTarifa): 'hbc' | 'hmec' => g.casa ?? (/mar\s*(e|&)\s*cia/i.test(g.nome) ? 'hmec' : 'hbc');
+
+// "dd/mm/aaaa" ou "dd/mm" (sem ano: usa o ano da outra ponta ou o de hoje) → "aaaa-mm-dd"
+function paraIso(txt: string, anoPadrao: number): string | null {
+  const m = txt.trim().match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/);
+  if (!m) return null;
+  const ano = m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : anoPadrao;
+  return `${ano}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+}
+export function periodoTarifa(g: GrupoTarifa, hoje: string): { de: string | null; ate: string | null } {
+  const anoHoje = Number(hoje.slice(0, 4));
+  const anoDe = (g.de.match(/\/(\d{4})$/)?.[1]) ? Number(g.de.match(/\/(\d{4})$/)![1]) : null;
+  const anoAte = (g.ate.match(/\/(\d{4})$/)?.[1]) ? Number(g.ate.match(/\/(\d{4})$/)![1]) : null;
+  const de = g.de ? paraIso(g.de, anoAte ?? anoHoje) : null;
+  let ate = g.ate ? paraIso(g.ate, anoDe ?? (de ? Number(de.slice(0, 4)) : anoHoje)) : null;
+  if (de && ate && ate < de && !anoAte) ate = `${Number(ate.slice(0, 4)) + 1}${ate.slice(4)}`;
+  return { de, ate };
+}
+export const tarifaVigente = (g: GrupoTarifa, hoje: string) => {
+  const { de, ate } = periodoTarifa(g, hoje);
+  if (!de && !ate) return false;
+  return (!de || de <= hoje) && (!ate || hoje <= ate);
+};
+// Para cada casa: o período vigente hoje (se houver mais de um, o mais curto, que é o mais específico,
+// como um feriado dentro da tarifa base); sem período vigente: tarifas sem datas; depois a próxima; depois a última.
+export function tarifasVisiveis(tarifas: GrupoTarifa[], hoje: string): GrupoTarifa[] {
+  const out: GrupoTarifa[] = [];
+  const dias = (g: GrupoTarifa) => { const { de, ate } = periodoTarifa(g, hoje); return de && ate ? (Date.parse(ate) - Date.parse(de)) : Infinity; };
+  for (const casa of ['hbc', 'hmec'] as const) {
+    const da = tarifas.filter(g => casaDaTarifa(g) === casa);
+    const vig = da.filter(g => tarifaVigente(g, hoje)).sort((a, b) => dias(a) - dias(b));
+    if (vig.length) { out.push(vig[0]); continue; }
+    const semData = da.filter(g => !g.de && !g.ate);
+    if (semData.length) { out.push(...semData); continue; }
+    const comData = da.map(g => ({ g, ...periodoTarifa(g, hoje) }));
+    const proxima = comData.filter(x => x.de && x.de > hoje).sort((a, b) => a.de!.localeCompare(b.de!))[0];
+    const ultima = comData.filter(x => x.ate && x.ate < hoje).sort((a, b) => b.ate!.localeCompare(a.ate!))[0];
+    const esc = proxima ?? ultima;
+    if (esc) out.push(esc.g);
+  }
+  return out;
+}
 export interface FeriadoManual { id: string; data: string; nome: string; anual: boolean }
 export interface Quadro {
   dias: Record<string, NotaDia[]>;

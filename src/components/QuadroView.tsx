@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Moon, Sun, ZoomIn, ZoomOut } from 'lucide-react';
 import { MARES } from '../data/mares';
-import { CorNota, CORES_NOTA, NotaDia, Quadro } from '../hooks/useQuadro';
+import { CorNota, CORES_NOTA, NotaDia, Quadro, tarifasVisiveis } from '../hooks/useQuadro';
 
 const DIAS_SEM = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -360,7 +360,7 @@ export function QuadroView({ quadro, mes, onDiaClick, grande, onMes, onIrPara, e
 
         {/* Tarifas */}
         <section className="flex flex-col gap-[0.8em] md:min-h-0 md:overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {quadro.tarifas.map(g => (
+          {tarifasVisiveis(quadro.tarifas, hoje).map(g => (
             <div key={g.nome} className="rounded-xl border border-slate-200 overflow-hidden shrink-0">
               <div className="bg-teal-600 text-white text-center py-[0.3em] font-medium">{g.nome}</div>
               {(g.de || g.ate) && <div className="text-center text-slate-500 text-[0.8em] pt-[0.2em]">Vigência {g.de}{g.ate ? ` a ${g.ate}` : ''}</div>}

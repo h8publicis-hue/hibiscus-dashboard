@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
-import { useQuadro, Quadro as QuadroT, CORES_NOTA, CorNota, NotaDia } from '../hooks/useQuadro';
+import { useQuadro, Quadro as QuadroT, CORES_NOTA, CorNota, NotaDia, casaDaTarifa, tarifaVigente } from '../hooks/useQuadro';
+import { TARIFARIO_2026_2027 } from '../data/tarifario2027';
 import { PrevisaoEditor } from './Previsao';
 import { QuadroView, COR_NOTA_CLASSE, hojeBRT, useAutoScroll } from '../components/QuadroView';
 
@@ -175,14 +176,36 @@ function Quadro_() {
         </section>
 
         <section className="rounded-xl border border-slate-200 p-3 space-y-3 md:col-span-2">
-          <h2 className="font-semibold">Tarifas</h2>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h2 className="font-semibold">Tarifas por período</h2>
+            <span className="text-xs text-slate-500">O quadro mostra sozinho a tarifa do período em vigor hoje, para cada casa (se houver mais de uma, vale o período mais curto).</span>
+          </div>
+          <div className="flex gap-2 flex-wrap">
+            <button onClick={() => edit(c => ({ ...c, tarifas: [...c.tarifas, { nome: 'Tarifa · Hibiscus · Novo período', casa: 'hbc', de: '', ate: '', itens: [{ nome: 'Day use', cartao: '', pix: '' }, { nome: 'Lounge', cartao: '', pix: '' }] }] }))} className="flex items-center gap-1 text-sm text-indigo-700"><Plus size={14} /> Adicionar período</button>
+            <button onClick={() => {
+              const ja = new Set(q.tarifas.map(g => g.nome));
+              const novas = TARIFARIO_2026_2027.filter(g => !ja.has(g.nome));
+              if (!novas.length) { window.alert('O tarifário 2026/2027 já está carregado.'); return; }
+              if (window.confirm(`Adicionar ${novas.length} períodos do tarifário 2026/2027? As tarifas atuais continuam; depois clique em Salvar.`)) edit(c => ({ ...c, tarifas: [...c.tarifas, ...JSON.parse(JSON.stringify(novas))] }));
+            }} className="text-sm text-indigo-700 underline">Carregar tarifário 2026/2027</button>
+          </div>
           <div className="grid gap-4 md:grid-cols-2">
             {q.tarifas.map((g, gi) => (
-              <div key={gi} className="space-y-1">
-                <input className={`${inp} font-medium`} value={g.nome} maxLength={40} onChange={e => edit(c => { c.tarifas[gi].nome = e.target.value; return c; })} />
+              <div key={gi} className="space-y-1 rounded-lg border border-slate-200 p-2">
+                <div className="flex gap-1 items-center">
+                  <input className={`${inp} font-medium`} value={g.nome} maxLength={50} onChange={e => edit(c => { c.tarifas[gi].nome = e.target.value; return c; })} />
+                  <button onClick={() => { if (window.confirm(`Remover "${g.nome}"?`)) edit(c => { c.tarifas.splice(gi, 1); return c; }); }} aria-label="Remover período" className="text-rose-600 shrink-0"><Trash2 size={16} /></button>
+                </div>
+                <div className="flex gap-1 items-center">
+                  <select className={inp} value={casaDaTarifa(g)} onChange={e => edit(c => { c.tarifas[gi].casa = e.target.value as 'hbc' | 'hmec'; return c; })}>
+                    <option value="hbc">HBC · Hibiscus Beach Club</option>
+                    <option value="hmec">HMEC · Mar e Cia</option>
+                  </select>
+                  {tarifaVigente(g, hojeBRT()) && <span className="text-xs rounded bg-emerald-100 text-emerald-800 px-2 py-1 whitespace-nowrap">Vigente hoje</span>}
+                </div>
                 <div className="grid grid-cols-2 gap-1">
-                  <input className={inp} value={g.de} maxLength={10} placeholder="Vigência de (02/12)" onChange={e => edit(c => { c.tarifas[gi].de = e.target.value; return c; })} />
-                  <input className={inp} value={g.ate} maxLength={10} placeholder="até (19/12)" onChange={e => edit(c => { c.tarifas[gi].ate = e.target.value; return c; })} />
+                  <input className={inp} value={g.de} maxLength={10} placeholder="De (20/12/2026)" onChange={e => edit(c => { c.tarifas[gi].de = e.target.value; return c; })} />
+                  <input className={inp} value={g.ate} maxLength={10} placeholder="Até (25/12/2026)" onChange={e => edit(c => { c.tarifas[gi].ate = e.target.value; return c; })} />
                 </div>
                 <div className="grid grid-cols-[1fr_minmax(0,6rem)_minmax(0,6rem)_1.5rem] gap-1 text-xs text-slate-500 items-center">
                   <span /><span>Cartão</span><span>Pix</span><span />
