@@ -9,14 +9,23 @@ export const CANAIS_PREVISAO = [
 ] as const;
 export type CanalId = (typeof CANAIS_PREVISAO)[number]['id'];
 export interface QtdCanal { beach: number; loungeQtd: number; loungePessoas: number }
-export interface DiaPrevisao { canais: Partial<Record<CanalId, QtdCanal>>; obs: string }
+export type CanaisDia = Partial<Record<CanalId, QtdCanal>>;
+export type Casa = 'hbc' | 'hmec';
+export const CASAS: { id: Casa; sigla: string; nome: string }[] = [
+  { id: 'hbc',  sigla: 'HBC',  nome: 'Hibiscus Beach Club' },
+  { id: 'hmec', sigla: 'HMEC', nome: 'Hibiscus Mar e Cia' },
+];
+// `canais` = HBC (formato original, mantém dados já salvos); `hmec` = Mar e Cia
+export interface DiaPrevisao { canais: CanaisDia; hmec?: CanaisDia; obs: string }
+export const canaisDa = (d: DiaPrevisao | undefined, casa: Casa): CanaisDia => (casa === 'hbc' ? d?.canais : d?.hmec) ?? {};
 export interface Previsao { dias: Record<string, DiaPrevisao> }
 
+// Capacidade do HBC (o HMEC ainda não tem capacidade definida: aparece só em números)
 export const CAPACIDADE = { beach: 600, lounges: 16 };
 
-export function totaisDia(d?: DiaPrevisao) {
+export function totaisDia(d: DiaPrevisao | undefined, casa: Casa = 'hbc') {
   let beach = 0, loungeQtd = 0, loungePessoas = 0;
-  for (const q of Object.values(d?.canais ?? {})) { if (!q) continue; beach += q.beach; loungeQtd += q.loungeQtd; loungePessoas += q.loungePessoas; }
+  for (const q of Object.values(canaisDa(d, casa))) { if (!q) continue; beach += q.beach; loungeQtd += q.loungeQtd; loungePessoas += q.loungePessoas; }
   return { beach, loungeQtd, loungePessoas };
 }
 

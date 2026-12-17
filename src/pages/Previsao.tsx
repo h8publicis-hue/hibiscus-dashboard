@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { CANAIS_PREVISAO, CAPACIDADE, DiaPrevisao, Previsao, QtdCanal, totaisDia, usePrevisao } from '../hooks/usePrevisao';
+import { CANAIS_PREVISAO, CAPACIDADE, CASAS, Casa, CanaisDia, DiaPrevisao, Previsao, QtdCanal, canaisDa, totaisDia, usePrevisao } from '../hooks/usePrevisao';
 import { hojeBRT, nomeMes } from '../components/QuadroView';
 
 const DIAS_SEM = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -17,22 +17,35 @@ function Barra({ valor, max }: { valor: number; max: number }) {
   return <div className="h-[0.35em] w-full rounded-full bg-slate-200"><div className={`h-full rounded-full ${corLotacao(pct)}`} style={{ width: `${Math.min(100, pct)}%` }} /></div>;
 }
 
-function ResumoDia({ d }: { d?: DiaPrevisao }) {
-  const t = totaisDia(d);
-  const tem = t.beach || t.loungeQtd || t.loungePessoas;
-  if (!tem) return <span className="text-slate-300 text-[0.85em]">–</span>;
-  const detalhe = CANAIS_PREVISAO.map(c => { const q = d?.canais?.[c.id]; return q ? `${c.nome}: Beach ${q.beach} · ${q.loungeQtd} lounges (${q.loungePessoas} pess.)` : ''; }).filter(Boolean).join('\n');
+function BlocoCasaDesktop({ d, casa }: { d?: DiaPrevisao; casa: Casa }) {
+  const t = totaisDia(d, casa);
+  if (!(t.beach || t.loungeQtd || t.loungePessoas)) return null;
+  const sigla = CASAS.find(c => c.id === casa)!.sigla;
+  const cap = casa === 'hbc';
+  const pctB = Math.round((t.beach / CAPACIDADE.beach) * 100), pctL = Math.round((t.loungeQtd / CAPACIDADE.lounges) * 100);
   return (
-    <div className="flex flex-col gap-[0.3em] w-full" title={detalhe}>
-      <div>
-        <div className="flex justify-between text-[0.8em] leading-tight"><span className="text-slate-500">Beach</span><span className="font-semibold tabular-nums">{fmt(t.beach)}</span></div>
-        <Barra valor={t.beach} max={CAPACIDADE.beach} />
+    <div className="w-full text-[0.8em] leading-tight tabular-nums">
+      <div className="flex items-center gap-[0.4em]">
+        <span className="text-[0.85em] font-semibold text-indigo-700">{sigla}</span>
+        {cap && <span className={`inline-block h-[0.5em] w-[0.5em] rounded-full ${corLotacao(Math.max(pctB, pctL))}`} title="Lotação" />}
       </div>
-      <div>
-        <div className="flex justify-between text-[0.8em] leading-tight"><span className="text-slate-500">Lounge</span><span className="font-semibold tabular-nums">{t.loungeQtd}/{CAPACIDADE.lounges}</span></div>
-        <Barra valor={t.loungeQtd} max={CAPACIDADE.lounges} />
-        {t.loungePessoas > 0 && <div className="text-[0.7em] text-slate-500 text-right tabular-nums">{fmt(t.loungePessoas)} pess.</div>}
-      </div>
+      <div className="flex justify-between"><span className="text-slate-500">Beach</span><span className="font-semibold">{fmt(t.beach)}</span></div>
+      <div className="flex justify-between"><span className="text-slate-500">Lounge</span><span className="font-semibold">{t.loungeQtd}{cap ? `/${CAPACIDADE.lounges}` : ''}{t.loungePessoas > 0 && <span className="font-normal text-slate-500"> · {fmt(t.loungePessoas)}p</span>}</span></div>
+    </div>
+  );
+}
+
+const detalheCasas = (d?: DiaPrevisao) => CASAS.map(cs => {
+  const linhas = CANAIS_PREVISAO.map(c => { const q = canaisDa(d, cs.id)[c.id]; return q ? `  ${c.nome}: Beach ${q.beach} · ${q.loungeQtd} lounges (${q.loungePessoas} pess.)` : ''; }).filter(Boolean);
+  return linhas.length ? `${cs.sigla}\n${linhas.join('\n')}` : '';
+}).filter(Boolean).join('\n');
+
+function ResumoDia({ d }: { d?: DiaPrevisao }) {
+  const tem = CASAS.some(c => { const t = totaisDia(d, c.id); return t.beach || t.loungeQtd || t.loungePessoas; });
+  if (!tem && !d?.obs) return <span className="text-slate-300 text-[0.85em]">–</span>;
+  return (
+    <div className="flex flex-col gap-[0.35em] w-full" title={detalheCasas(d)}>
+      {CASAS.map(c => <BlocoCasaDesktop key={c.id} d={d} casa={c.id} />)}
       {d?.obs && <div className="text-[0.7em] text-slate-600 leading-tight break-words">{d.obs}</div>}
     </div>
   );
@@ -41,47 +54,61 @@ function ResumoDia({ d }: { d?: DiaPrevisao }) {
 function CartaoDiaMobile({ dia, data, semana, d, ehHoje, onDiaClick }: { dia: number; data: string; semana: string; d?: DiaPrevisao; ehHoje: boolean; onDiaClick?: (data: string) => void }) {
   const [aberto, setAberto] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const t = totaisDia(d);
-  const tem = !!(t.beach || t.loungeQtd || t.loungePessoas);
-  const canais = CANAIS_PREVISAO.filter(c => d?.canais?.[c.id]);
+  const casasComDado = CASAS.filter(c => { const t = totaisDia(d, c.id); return t.beach || t.loungeQtd || t.loungePessoas; });
+  const tem = casasComDado.length > 0;
   useEffect(() => { if (ehHoje) ref.current?.scrollIntoView({ block: 'center' }); }, [ehHoje]);
   const clique = () => { if (onDiaClick) onDiaClick(data); else if (tem) setAberto(o => !o); };
   return (
     <div ref={ref} className={`rounded-xl border ${ehHoje ? 'border-indigo-500 ring-2 ring-indigo-300' : 'border-slate-200'} ${!tem && !ehHoje ? 'bg-slate-50/60' : 'bg-white'}`}>
-      <button type="button" onClick={clique} className="w-full flex items-center gap-3 p-3 text-left min-h-[3.5rem]">
+      <button type="button" onClick={clique} className="w-full flex items-start gap-3 p-3 text-left min-h-[3.5rem]">
         <div className="w-12 shrink-0 text-center leading-tight">
           <div className={`text-2xl font-semibold ${ehHoje ? 'text-indigo-700' : 'text-slate-700'}`}>{dia}</div>
           <div className="text-xs text-slate-500">{semana}</div>
         </div>
         {tem ? (
-          <div className="flex-1 grid grid-cols-2 gap-4 min-w-0">
-            <div>
-              <div className="text-xs text-slate-500">Beach</div>
-              <div className="text-lg font-semibold tabular-nums leading-tight">{fmt(t.beach)}</div>
-              <Barra valor={t.beach} max={CAPACIDADE.beach} />
-            </div>
-            <div>
-              <div className="text-xs text-slate-500">Lounges</div>
-              <div className="text-lg font-semibold tabular-nums leading-tight">{t.loungeQtd}<span className="text-sm font-normal text-slate-500">/{CAPACIDADE.lounges}</span></div>
-              <Barra valor={t.loungeQtd} max={CAPACIDADE.lounges} />
-              {t.loungePessoas > 0 && <div className="text-xs text-slate-500 tabular-nums mt-0.5">{fmt(t.loungePessoas)} pess.</div>}
-            </div>
+          <div className="flex-1 min-w-0 flex flex-col gap-3">
+            {casasComDado.map(c => {
+              const t = totaisDia(d, c.id); const cap = c.id === 'hbc';
+              return (
+                <div key={c.id}>
+                  <div className="text-xs font-semibold text-indigo-700 mb-0.5">{c.sigla}</div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <div className="text-xs text-slate-500">Beach</div>
+                      <div className="text-lg font-semibold tabular-nums leading-tight">{fmt(t.beach)}</div>
+                      {cap && <Barra valor={t.beach} max={CAPACIDADE.beach} />}
+                    </div>
+                    <div>
+                      <div className="text-xs text-slate-500">Lounges</div>
+                      <div className="text-lg font-semibold tabular-nums leading-tight">{t.loungeQtd}{cap && <span className="text-sm font-normal text-slate-500">/{CAPACIDADE.lounges}</span>}</div>
+                      {cap && <Barra valor={t.loungeQtd} max={CAPACIDADE.lounges} />}
+                      {t.loungePessoas > 0 && <div className="text-xs text-slate-500 tabular-nums mt-0.5">{fmt(t.loungePessoas)} pess.</div>}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        ) : <span className="flex-1 text-sm text-slate-300">{ehHoje ? 'Hoje · sem previsão' : 'Sem previsão'}</span>}
-        {!onDiaClick && tem && <ChevronDown size={18} className={`shrink-0 text-slate-400 transition-transform ${aberto ? 'rotate-180' : ''}`} />}
+        ) : <span className="flex-1 text-sm text-slate-300 self-center">{ehHoje ? 'Hoje · sem previsão' : 'Sem previsão'}</span>}
+        {!onDiaClick && tem && <ChevronDown size={18} className={`shrink-0 self-center text-slate-400 transition-transform ${aberto ? 'rotate-180' : ''}`} />}
       </button>
       {d?.obs && <div className="px-3 pb-2 -mt-1 text-sm text-slate-600 break-words">{d.obs}</div>}
       {aberto && !onDiaClick && (
-        <div className="border-t border-slate-100 px-3 py-2 text-sm">
-          <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 gap-y-1 tabular-nums">
-            <span /><span className="text-xs text-slate-500 text-right">Beach</span><span className="text-xs text-slate-500 text-right">Lounges</span><span className="text-xs text-slate-500 text-right">Pess.</span>
-            {canais.map(c => { const q = d!.canais[c.id]!; return [
-              <span key={c.id} className="text-slate-700">{c.nome}</span>,
-              <span key={c.id + 'b'} className="text-right">{q.beach || '–'}</span>,
-              <span key={c.id + 'l'} className="text-right">{q.loungeQtd || '–'}</span>,
-              <span key={c.id + 'p'} className="text-right">{q.loungePessoas || '–'}</span>,
-            ]; })}
-          </div>
+        <div className="border-t border-slate-100 px-3 py-2 text-sm space-y-2">
+          {casasComDado.map(cs => (
+            <div key={cs.id}>
+              <div className="text-xs font-semibold text-indigo-700 mb-1">{cs.sigla}</div>
+              <div className="grid grid-cols-[1fr_auto_auto_auto] gap-x-3 gap-y-1 tabular-nums">
+                <span /><span className="text-xs text-slate-500 text-right">Beach</span><span className="text-xs text-slate-500 text-right">Lounges</span><span className="text-xs text-slate-500 text-right">Pess.</span>
+                {CANAIS_PREVISAO.filter(c => canaisDa(d, cs.id)[c.id]).map(c => { const q = canaisDa(d, cs.id)[c.id]!; return [
+                  <span key={c.id} className="text-slate-700">{c.nome}</span>,
+                  <span key={c.id + 'b'} className="text-right">{q.beach || '–'}</span>,
+                  <span key={c.id + 'l'} className="text-right">{q.loungeQtd || '–'}</span>,
+                  <span key={c.id + 'p'} className="text-right">{q.loungePessoas || '–'}</span>,
+                ]; })}
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -101,14 +128,14 @@ function Calendario({ previsao, mes, onDiaClick }: { previsao: Previsao; mes: st
       <div className="hidden md:grid grid-cols-7 gap-[0.3em] mb-[0.3em]">
         {DIAS_SEM.map(d => <div key={d} className="text-center text-[0.85em] text-slate-500">{d}</div>)}
       </div>
-      <div className="hidden md:grid grid-cols-7 gap-[0.3em] flex-1 min-h-0" style={{ gridTemplateRows: `repeat(${semanas}, minmax(0,1fr))` }}>
+      <div className="hidden md:grid grid-cols-7 gap-[0.3em] flex-1" style={{ gridTemplateRows: `repeat(${semanas}, minmax(8.5em,1fr))` }}>
         {Array.from({ length: semanas * 7 }, (_, i) => {
           const dia = i - primeiro + 1;
           if (dia < 1 || dia > total) return <div key={i} className="rounded border border-slate-100 bg-slate-50/60" />;
           const data = `${mes}-${String(dia).padStart(2, '0')}`;
           const ehHoje = data === hoje;
           return (
-            <Tag key={i} {...props(data)} className={`rounded border p-[0.35em] text-left flex flex-col gap-[0.25em] overflow-hidden min-h-0 ${data < hoje && !onDiaClick ? 'opacity-60' : ''} ${ehHoje ? 'border-indigo-500 ring-2 ring-indigo-300' : 'border-slate-200'} ${onDiaClick ? 'hover:bg-indigo-50 cursor-pointer' : ''}`}>
+            <Tag key={i} {...props(data)} className={`rounded border p-[0.35em] text-left flex flex-col gap-[0.25em] ${data < hoje && !onDiaClick ? 'opacity-60' : ''} ${ehHoje ? 'border-indigo-500 ring-2 ring-indigo-300' : 'border-slate-200'} ${onDiaClick ? 'hover:bg-indigo-50 cursor-pointer' : ''}`}>
               <span className={`text-[0.85em] font-semibold leading-none ${ehHoje ? 'text-indigo-700' : 'text-slate-500'}`}>{dia}</span>
               <ResumoDia d={previsao.dias[data]} />
             </Tag>
@@ -128,16 +155,33 @@ function Calendario({ previsao, mes, onDiaClick }: { previsao: Previsao; mes: st
 const inp = 'border border-slate-300 rounded px-2 py-1 text-sm bg-white w-full text-right tabular-nums';
 
 function EditorDia({ data, dia, onClose, onSave }: { data: string; dia?: DiaPrevisao; onClose: () => void; onSave: (d: DiaPrevisao) => void }) {
-  const [canais, setCanais] = useState<DiaPrevisao['canais']>(() => JSON.parse(JSON.stringify(dia?.canais ?? {})));
+  const [casa, setCasa] = useState<Casa>('hbc');
+  const [hbc, setHbc] = useState<CanaisDia>(() => JSON.parse(JSON.stringify(dia?.canais ?? {})));
+  const [hmec, setHmec] = useState<CanaisDia>(() => JSON.parse(JSON.stringify(dia?.hmec ?? {})));
   const [obs, setObs] = useState(dia?.obs ?? '');
+  const canais = casa === 'hbc' ? hbc : hmec;
+  const setCanais = casa === 'hbc' ? setHbc : setHmec;
   const set = (id: string, campo: keyof QtdCanal, v: string) => setCanais(c => ({ ...c, [id]: { beach: 0, loungeQtd: 0, loungePessoas: 0, ...(c as any)[id], [campo]: Math.max(0, parseInt(v.replace(/\D/g, '') || '0', 10)) } }));
-  const t = totaisDia({ canais, obs });
+  const t = totaisDia({ canais, obs }, 'hbc');
+  const tot = (c: CanaisDia) => totaisDia({ canais: c, obs: '' }, 'hbc');
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={onClose}>
       <div className="bg-white rounded-xl w-full max-w-lg p-4 space-y-3 max-h-[90vh] overflow-auto" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h3 className="font-semibold">Previsão de {data.split('-').reverse().join('/')}</h3>
           <button onClick={onClose} aria-label="Fechar"><X size={18} /></button>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {CASAS.map(c => {
+            const tc = tot(c.id === 'hbc' ? hbc : hmec);
+            return (
+              <button key={c.id} type="button" onClick={() => setCasa(c.id)} className={`rounded-lg border px-3 py-2 text-left ${casa === c.id ? 'border-indigo-600 bg-indigo-50 ring-1 ring-indigo-600' : 'border-slate-300'}`}>
+                <div className="font-semibold text-sm">{c.sigla}</div>
+                <div className="text-[11px] text-slate-500 leading-tight">{c.nome}</div>
+                <div className="text-[11px] text-slate-600 tabular-nums mt-0.5">Beach {fmt(tc.beach)} · Lounges {tc.loungeQtd}</div>
+              </button>
+            );
+          })}
         </div>
         <div className="space-y-2">
           {CANAIS_PREVISAO.map(c => {
@@ -163,7 +207,7 @@ function EditorDia({ data, dia, onClose, onSave }: { data: string; dia?: DiaPrev
         <input className="border border-slate-300 rounded px-2 py-1 text-sm bg-white w-full" value={obs} maxLength={200} placeholder="Observação (opcional)" onChange={e => setObs(e.target.value)} />
         <div className="flex justify-end gap-2 pt-1">
           <button onClick={onClose} className="px-3 py-1.5 text-sm rounded border border-slate-300">Cancelar</button>
-          <button onClick={() => onSave({ canais, obs })} className="px-3 py-1.5 text-sm rounded bg-indigo-700 text-white">Salvar</button>
+          <button onClick={() => onSave({ canais: hbc, hmec, obs })} className="px-3 py-1.5 text-sm rounded bg-indigo-700 text-white">Salvar</button>
         </div>
       </div>
     </div>
@@ -178,8 +222,8 @@ export function PrevisaoEditor() {
   const [msg, setMsg] = useState('');
   const gravar = async (data: string, d: DiaPrevisao) => {
     const dias = { ...previsao.dias };
-    const t = totaisDia(d);
-    if (t.beach || t.loungeQtd || t.loungePessoas || d.obs.trim()) dias[data] = d; else delete dias[data];
+    const algum = CASAS.some(c => { const t = totaisDia(d, c.id); return t.beach || t.loungeQtd || t.loungePessoas; });
+    if (algum || d.obs.trim()) dias[data] = d; else delete dias[data];
     setDia(null);
     const ok = await salvar({ dias });
     setMsg(ok ? 'Salvo' : 'Erro ao salvar — confira a senha e tente de novo');
@@ -197,7 +241,7 @@ export function PrevisaoEditor() {
         <span className="text-sm text-slate-500">Clique num dia para preencher. {saving ? 'Salvando…' : msg}</span>
         <a href="/previsao" target="_blank" rel="noreferrer" className="ml-auto text-sm text-indigo-700 underline">Abrir link de visualização</a>
       </div>
-      <div className="rounded-xl border border-slate-200 p-2 flex flex-col md:h-[min(75vh,760px)] md:min-h-[480px]">
+      <div className="rounded-xl border border-slate-200 p-2 flex flex-col md:min-h-[480px]">
         <Calendario previsao={previsao} mes={mes} onDiaClick={setDia} />
       </div>
       {dia && <EditorDia data={dia} dia={previsao.dias[dia]} onClose={() => setDia(null)} onSave={d => gravar(dia, d)} />}
@@ -227,7 +271,7 @@ export function PrevisaoTv() {
         </div>
       </div>
       <Calendario previsao={previsao} mes={mes} />
-      <p className="text-center text-xs text-slate-400 mt-2 shrink-0">Beach em pessoas (capacidade {CAPACIDADE.beach}) · Lounges em quantidade (de {CAPACIDADE.lounges}) e pessoas</p>
+      <p className="text-center text-xs text-slate-400 mt-2 shrink-0">HBC: Beach em pessoas (capacidade {CAPACIDADE.beach}) e Lounges em quantidade (de {CAPACIDADE.lounges}) e pessoas · HMEC: números informados</p>
     </div>
   );
 }

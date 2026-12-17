@@ -250,14 +250,19 @@ export default async function handler(req: any, res: any) {
       const dias: Record<string, any> = {};
       for (const [k, v] of Object.entries((body.previsao?.dias ?? {}) as Record<string, any>).slice(0, 800)) {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
-        const canais: Record<string, any> = {};
-        for (const c of CANAIS) {
-          const x = v?.canais?.[c] ?? {};
-          const item = { beach: n(x.beach), loungeQtd: n(x.loungeQtd), loungePessoas: n(x.loungePessoas) };
-          if (item.beach || item.loungeQtd || item.loungePessoas) canais[c] = item;
-        }
+        const limpa = (src: any) => {
+          const out: Record<string, any> = {};
+          for (const c of CANAIS) {
+            const x = src?.[c] ?? {};
+            const item = { beach: n(x.beach), loungeQtd: n(x.loungeQtd), loungePessoas: n(x.loungePessoas) };
+            if (item.beach || item.loungeQtd || item.loungePessoas) out[c] = item;
+          }
+          return out;
+        };
+        const canais = limpa(v?.canais);
+        const hmec = limpa(v?.hmec);
         const obs = String(v?.obs ?? '').slice(0, 200);
-        if (Object.keys(canais).length || obs) dias[k] = { canais, obs };
+        if (Object.keys(canais).length || Object.keys(hmec).length || obs) dias[k] = { canais, hmec, obs };
       }
       const clean = { dias, atualizadoEm: Date.now() };
       await kvSet('dashboard:previsao', clean);
