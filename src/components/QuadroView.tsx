@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Moon, Sun, ZoomIn, ZoomOut } from 'lucide-react';
 import { MARES } from '../data/mares';
-import { CorNota, CORES_NOTA, NotaDia, Quadro, tarifasVisiveis } from '../hooks/useQuadro';
+import { CorNota, CORES_NOTA, NotaDia, Quadro, casaDaTarifa, periodoTarifa, tarifasVisiveis, GrupoTarifa } from '../hooks/useQuadro';
 
 const DIAS_SEM = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -145,6 +145,67 @@ export function useAutoScroll(ref: React.RefObject<HTMLElement>, ativo: boolean)
 // (sequências de dias seguidos, até 11 por página) com setas na barra azul; na TV troca de bloco sozinho.
 const MESES_ABREV = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const LINHAS_MARE = 11;
+
+// Próximas tarifas: alterna sozinho (a TV não tem rolagem) e avisa quando a troca está perto
+function CardProximasTarifas({ tarifas, hoje }: { tarifas: GrupoTarifa[]; hoje: string }) {
+  const atuais = new Set(tarifasVisiveis(tarifas, hoje));
+  const futuras = tarifas
+    .filter(g => !atuais.has(g))
+    .map(g => ({ g, de: periodoTarifa(g, hoje).de, ate: periodoTarifa(g, hoje).ate }))
+    .filter(x => x.de && x.de > hoje)
+    .sort((a, b) => a.de!.localeCompare(b.de!))
+    .slice(0, 8);
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (futuras.length < 2) return;
+    const id = setInterval(() => setI(n => n + 1), 6000);
+    return () => clearInterval(id);
+  }, [futuras.length]);
+  if (!futuras.length) return null;
+  const dif = (iso: string) => Math.round((new Date(`${iso}T12:00:00`).getTime() - new Date(`${hoje}T12:00:00`).getTime()) / 86400000);
+  const br = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  const atual = futuras[i % futuras.length];
+  // aviso: troca em até 7 dias (uma por casa, a mais próxima)
+  const avisos = (['hbc', 'hmec'] as const).map(c => futuras.find(x => casaDaTarifa(x.g) === c && dif(x.de!) <= 7)).filter(Boolean) as typeof futuras;
+  const sigla = (g: GrupoTarifa) => casaDaTarifa(g) === 'hmec' ? 'HMEC' : 'HBC';
+  return (
+    <div className="rounded-xl border border-slate-200 overflow-hidden shrink-0">
+      <div className="bg-indigo-600 text-white text-center py-[0.3em] font-medium">Próximas tarifas</div>
+      {avisos.map(a => (
+        <div key={a.g.nome} className="bg-amber-100 text-amber-900 text-center text-[0.85em] font-semibold py-[0.25em] px-[0.5em]">
+          {sigla(a.g)} muda {dif(a.de!) === 1 ? 'amanhã' : `em ${dif(a.de!)} dias`} · {br(a.de!)}
+        </div>
+      ))}
+      <div key={i % futuras.length}>
+        <div className="text-center pt-[0.3em] leading-tight">
+          <div className="font-medium">{atual.g.nome.replace(/^Tarifa · /, '')}</div>
+          <div className="text-slate-500 text-[0.8em]">{br(atual.de!)}{atual.ate ? ` a ${br(atual.ate)}` : ''} · {dif(atual.de!) === 1 ? 'amanhã' : `em ${dif(atual.de!)} dias`}</div>
+        </div>
+        <table className="w-full text-[0.9em] tabular-nums">
+          <thead><tr className="text-slate-500">
+            <th className="text-left font-normal px-[0.5em] py-[0.2em]"> </th>
+            <th className="font-normal px-[0.4em] py-[0.2em] text-right">Cartão</th>
+            <th className="font-normal pl-[0.4em] pr-[0.8em] py-[0.2em] text-right">Pix</th>
+          </tr></thead>
+          <tbody>
+            {atual.g.itens.map((it, k) => (
+              <tr key={k} className="border-t border-slate-100">
+                <td className="px-[0.5em] py-[0.15em] text-slate-700">{it.nome}</td>
+                <td className="px-[0.4em] py-[0.15em] text-right font-medium">{it.cartao || '–'}</td>
+                <td className="pl-[0.4em] pr-[0.8em] py-[0.15em] text-right font-medium">{it.pix || '–'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {futuras.length > 1 && (
+        <div className="flex justify-center gap-[0.3em] pb-[0.4em]">
+          {futuras.map((_, k) => <span key={k} className={`h-[0.4em] w-[0.4em] rounded-full ${k === i % futuras.length ? 'bg-indigo-600' : 'bg-slate-300'}`} />)}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function CardMare({ hoje, mes, auto }: { hoje: string; mes: string; auto?: boolean }) {
   type Dia = { iso: string; d: Date; m: (typeof MARES)[string] };
@@ -384,6 +445,7 @@ export function QuadroView({ quadro, mes, onDiaClick, grande, onMes, onIrPara, e
               </table>
             </div>
           ))}
+          <CardProximasTarifas tarifas={quadro.tarifas} hoje={hoje} />
           <CardMare hoje={hoje} mes={mes} auto={grande} />
         </section>
       </div>
