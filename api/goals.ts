@@ -38,6 +38,7 @@ export default async function handler(req: any, res: any) {
   if (type === 'config') {
     if (req.method === 'GET') {
       const stored = await kvGet('dashboard:config');
+      if (stored && typeof stored === 'object') { const { quadroPassword: _q, ...resto } = stored as any; return res.json({ config: resto }); }
       return res.json({ config: stored ?? null });
     }
     if (req.method === 'POST') {
@@ -237,6 +238,17 @@ export default async function handler(req: any, res: any) {
     }
     if (req.method === 'POST') {
       const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {};
+      // Senha do Quadro: a própria (quadroPassword) ou, se ainda não definida, a senha de administrador
+      const cfg = ((await kvGet('dashboard:config')) ?? {}) as any;
+      const senhaQuadro = String(cfg.quadroPassword ?? cfg.adminPassword ?? 'Admin@!$');
+      if (String(body.senha ?? '') !== senhaQuadro) return res.status(401).json({ ok: false, erro: 'Senha incorreta' });
+      if (body.acao === 'login') return res.json({ ok: true });
+      if (body.acao === 'definirSenha') {
+        const nova = String(body.nova ?? '').slice(0, 100);
+        if (nova.length < 4) return res.status(400).json({ ok: false, erro: 'Mínimo de 4 caracteres' });
+        await kvSet('dashboard:config', { ...cfg, quadroPassword: nova });
+        return res.json({ ok: true });
+      }
       const q = body.quadro ?? {};
       const s = (v: unknown, n: number) => String(v ?? '').slice(0, n);
       const num = (v: unknown) => Math.max(0, Number(v) || 0);

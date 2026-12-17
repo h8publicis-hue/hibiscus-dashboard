@@ -84,7 +84,7 @@ function EditorDia({ data, notas, onClose, onSave }: { data: string; notas: Nota
   );
 }
 
-export function Quadro() {
+function Quadro_() {
   const { quadro, saving, salvar } = useQuadro(0); // sem polling: evita sobrescrever a edição
   const [escuro, setEscuro] = useEscuro();
   const [mes, setMes] = useState(hojeBRT().slice(0, 7));
@@ -213,5 +213,76 @@ export function Quadro() {
 
       {dia && <EditorDia data={dia} notas={quadro.dias[dia] ?? []} onClose={() => setDia(null)} onSave={salvarDia} />}
     </div>
+  );
+}
+
+const LS_SENHA = 'hibiscus_quadro_senha';
+async function postQuadro(corpo: Record<string, unknown>) {
+  const r = await fetch('/api/goals?type=quadro', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+  return r;
+}
+
+// Tela de edição do Quadro protegida por senha (a TV pública /quadro-tv continua aberta)
+export function Quadro() {
+  const [liberado, setLiberado] = useState(false);
+  const [senha, setSenha] = useState('');
+  const [erro, setErro] = useState('');
+  const [carregando, setCarregando] = useState(false);
+  const [trocando, setTrocando] = useState(false);
+  const [nova, setNova] = useState('');
+  const [msgTroca, setMsgTroca] = useState('');
+
+  // Reabre sem pedir senha de novo enquanto a aba estiver aberta
+  useEffect(() => {
+    let salva = ''; try { salva = sessionStorage.getItem(LS_SENHA) ?? ''; } catch { /* */ }
+    if (!salva) return;
+    postQuadro({ acao: 'login', senha: salva }).then(r => { if (r.ok) setLiberado(true); else try { sessionStorage.removeItem(LS_SENHA); } catch { /* */ } }).catch(() => {});
+  }, []);
+
+  const entrar = async (e: React.FormEvent) => {
+    e.preventDefault(); setCarregando(true); setErro('');
+    try {
+      const r = await postQuadro({ acao: 'login', senha });
+      if (r.ok) { try { sessionStorage.setItem(LS_SENHA, senha); } catch { /* */ } setLiberado(true); }
+      else setErro('Senha incorreta.');
+    } catch { setErro('Erro de conexão. Tente de novo.'); }
+    setCarregando(false);
+  };
+
+  const trocar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    let atual = ''; try { atual = sessionStorage.getItem(LS_SENHA) ?? ''; } catch { /* */ }
+    const r = await postQuadro({ acao: 'definirSenha', senha: atual, nova }).catch(() => null);
+    if (r?.ok) { try { sessionStorage.setItem(LS_SENHA, nova); } catch { /* */ } setMsgTroca('Senha alterada'); setNova(''); setTimeout(() => { setTrocando(false); setMsgTroca(''); }, 1500); }
+    else setMsgTroca('Não foi possível alterar (mínimo 4 caracteres)');
+  };
+
+  if (!liberado) {
+    return (
+      <div className="p-4 flex justify-center">
+        <form onSubmit={entrar} className="w-full max-w-sm rounded-xl border border-slate-200 bg-white dark:bg-gray-800 p-5 space-y-3 mt-10">
+          <h1 className="text-lg font-semibold">Quadro de avisos</h1>
+          <p className="text-sm text-slate-500">Digite a senha para editar o quadro e as tarifas.</p>
+          <input type="password" autoFocus value={senha} onChange={e => setSenha(e.target.value)} placeholder="Senha" className={inp} />
+          {erro && <p className="text-sm text-rose-600">{erro}</p>}
+          <button disabled={carregando || !senha} className="w-full px-3 py-2 text-sm rounded bg-indigo-700 text-white disabled:opacity-40">{carregando ? 'Verificando…' : 'Entrar'}</button>
+        </form>
+      </div>
+    );
+  }
+  return (
+    <>
+      <div className="px-4 pt-3 max-w-[1500px] mx-auto flex justify-end">
+        {trocando ? (
+          <form onSubmit={trocar} className="flex items-center gap-2 text-sm">
+            <input type="password" value={nova} onChange={e => setNova(e.target.value)} placeholder="Nova senha do Quadro" className="border border-slate-300 rounded px-2 py-1 bg-white" />
+            <button className="px-2 py-1 rounded bg-indigo-700 text-white">Salvar</button>
+            <button type="button" onClick={() => { setTrocando(false); setMsgTroca(''); }} className="text-slate-500">Cancelar</button>
+            {msgTroca && <span className="text-slate-500">{msgTroca}</span>}
+          </form>
+        ) : <button onClick={() => setTrocando(true)} className="text-xs text-slate-500 underline">Trocar senha do Quadro</button>}
+      </div>
+      <Quadro_ />
+    </>
   );
 }

@@ -85,7 +85,7 @@ export function useQuadro(refreshMs = 30_000) {
       const r = await fetch('/api/goals?type=quadro', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ quadro: next }),
+        body: JSON.stringify({ quadro: next, senha: (() => { try { return sessionStorage.getItem('hibiscus_quadro_senha') ?? ''; } catch { return ''; } })() }),
       });
       return r.ok;
     } catch { return false; } finally { setSaving(false); }
