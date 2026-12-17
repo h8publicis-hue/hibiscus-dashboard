@@ -146,63 +146,61 @@ export function useAutoScroll(ref: React.RefObject<HTMLElement>, ativo: boolean)
 const MESES_ABREV = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const LINHAS_MARE = 11;
 
-// Próximas tarifas: alterna sozinho (a TV não tem rolagem) e avisa quando a troca está perto
+// Próximas tarifas: uma metade para o HBC e outra para o HMEC; cada uma alterna sozinha (a TV não tem
+// rolagem) e avisa quando a troca está a até 7 dias
 function CardProximasTarifas({ tarifas, hoje }: { tarifas: GrupoTarifa[]; hoje: string }) {
   const atuais = new Set(tarifasVisiveis(tarifas, hoje));
   const futuras = tarifas
     .filter(g => !atuais.has(g))
     .map(g => ({ g, de: periodoTarifa(g, hoje).de, ate: periodoTarifa(g, hoje).ate }))
     .filter(x => x.de && x.de > hoje)
-    .sort((a, b) => a.de!.localeCompare(b.de!))
-    .slice(0, 8);
-  const [i, setI] = useState(0);
+    .sort((a, b) => a.de!.localeCompare(b.de!));
+  const [n, setN] = useState(0);
   useEffect(() => {
-    if (futuras.length < 2) return;
-    const id = setInterval(() => setI(n => n + 1), 6000);
+    const id = setInterval(() => setN(v => v + 1), 6000);
     return () => clearInterval(id);
-  }, [futuras.length]);
-  if (!futuras.length) return null;
+  }, []);
   const dif = (iso: string) => Math.round((new Date(`${iso}T12:00:00`).getTime() - new Date(`${hoje}T12:00:00`).getTime()) / 86400000);
   const br = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-  const atual = futuras[i % futuras.length];
-  // aviso: troca em até 7 dias (uma por casa, a mais próxima)
-  const avisos = (['hbc', 'hmec'] as const).map(c => futuras.find(x => casaDaTarifa(x.g) === c && dif(x.de!) <= 7)).filter(Boolean) as typeof futuras;
-  const sigla = (g: GrupoTarifa) => casaDaTarifa(g) === 'hmec' ? 'HMEC' : 'HBC';
+  const casas = [{ id: 'hbc' as const, sigla: 'HBC' }, { id: 'hmec' as const, sigla: 'HMEC' }]
+    .map(c => ({ ...c, lista: futuras.filter(x => casaDaTarifa(x.g) === c.id).slice(0, 6) }))
+    .filter(c => c.lista.length);
+  if (!casas.length) return null;
   return (
     <div className="rounded-xl border border-slate-200 overflow-hidden shrink-0">
       <div className="bg-indigo-600 text-white text-center py-[0.3em] font-medium">Próximas tarifas</div>
-      {avisos.map(a => (
-        <div key={a.g.nome} className="bg-amber-100 text-amber-900 text-center text-[0.85em] font-semibold py-[0.25em] px-[0.5em]">
-          {sigla(a.g)} muda {dif(a.de!) === 1 ? 'amanhã' : `em ${dif(a.de!)} dias`} · {br(a.de!)}
-        </div>
-      ))}
-      <div key={i % futuras.length}>
-        <div className="text-center pt-[0.3em] leading-tight">
-          <div className="font-medium">{atual.g.nome.replace(/^Tarifa · /, '')}</div>
-          <div className="text-slate-500 text-[0.8em]">{br(atual.de!)}{atual.ate ? ` a ${br(atual.ate)}` : ''} · {dif(atual.de!) === 1 ? 'amanhã' : `em ${dif(atual.de!)} dias`}</div>
-        </div>
-        <table className="w-full text-[0.9em] tabular-nums">
-          <thead><tr className="text-slate-500">
-            <th className="text-left font-normal px-[0.5em] py-[0.2em]"> </th>
-            <th className="font-normal px-[0.4em] py-[0.2em] text-right">Cartão</th>
-            <th className="font-normal pl-[0.4em] pr-[0.8em] py-[0.2em] text-right">Pix</th>
-          </tr></thead>
-          <tbody>
-            {atual.g.itens.map((it, k) => (
-              <tr key={k} className="border-t border-slate-100">
-                <td className="px-[0.5em] py-[0.15em] text-slate-700">{it.nome}</td>
-                <td className="px-[0.4em] py-[0.15em] text-right font-medium">{it.cartao || '–'}</td>
-                <td className="pl-[0.4em] pr-[0.8em] py-[0.15em] text-right font-medium">{it.pix || '–'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {futuras.length > 1 && (
-        <div className="flex justify-center gap-[0.3em] pb-[0.4em]">
-          {futuras.map((_, k) => <span key={k} className={`h-[0.4em] w-[0.4em] rounded-full ${k === i % futuras.length ? 'bg-indigo-600' : 'bg-slate-300'}`} />)}
-        </div>
-      )}
+      {casas.map((c, ci) => {
+        const x = c.lista[n % c.lista.length];
+        const d = dif(x.de!);
+        const nome = x.g.nome.replace(/^Tarifa · (Hibiscus|Mar e Cia) · /, '').replace(/^Tarifa · /, '');
+        return (
+          <div key={c.id} className={ci > 0 ? 'border-t border-slate-200' : ''}>
+            <div className="flex items-center gap-[0.5em] px-[0.5em] pt-[0.35em]">
+              <span className="rounded bg-indigo-100 text-indigo-800 font-bold text-[0.85em] px-[0.5em] py-[0.05em]">{c.sigla}</span>
+              <span className="font-medium leading-tight min-w-0 truncate">{nome}</span>
+              {d <= 7 && <span className="ml-auto shrink-0 rounded bg-amber-100 text-amber-900 text-[0.75em] font-semibold px-[0.5em] py-[0.1em]">{d === 1 ? 'muda amanhã' : `muda em ${d} dias`}</span>}
+            </div>
+            <div className="px-[0.5em] text-slate-500 text-[0.8em] leading-tight">{br(x.de!)}{x.ate ? ` a ${br(x.ate)}` : ''}{d > 7 ? ` · em ${d} dias` : ''}</div>
+            <table className="w-full text-[0.9em] tabular-nums">
+              <thead><tr className="text-slate-400 text-[0.8em]"><th /><th className="font-normal text-right px-[0.4em]">Cartão</th><th className="font-normal text-right pl-[0.4em] pr-[0.8em]">Pix</th></tr></thead>
+              <tbody>
+                {x.g.itens.map((it, k) => (
+                  <tr key={k} className="border-t border-slate-100">
+                    <td className="px-[0.5em] py-[0.1em] text-slate-700">{it.nome}</td>
+                    <td className="px-[0.4em] py-[0.1em] text-right font-medium">{it.cartao || '–'}</td>
+                    <td className="pl-[0.4em] pr-[0.8em] py-[0.1em] text-right font-medium">{it.pix || '–'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {c.lista.length > 1 && (
+              <div className="flex justify-center gap-[0.3em] pb-[0.3em]">
+                {c.lista.map((_, k) => <span key={k} className={`h-[0.35em] w-[0.35em] rounded-full ${k === n % c.lista.length ? 'bg-indigo-600' : 'bg-slate-300'}`} />)}
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
