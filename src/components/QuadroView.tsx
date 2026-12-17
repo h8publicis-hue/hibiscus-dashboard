@@ -340,8 +340,9 @@ export function QuadroView({ quadro, mes, onDiaClick, grande, onMes, onIrPara, e
     <div className={`${escuro ? 'quadro-dark ' : ''}bg-white text-slate-800 w-full md:h-full flex flex-col gap-[1em] p-[1em]`} style={{ fontSize: base }}>
       {escuro && <style>{CSS_ESCURO}</style>}
       <div className="grid gap-[1em] md:flex-1 md:min-h-0 grid-cols-1 md:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-[0.8em] md:min-h-0">
         {/* Calendário */}
-        <section className="flex flex-col md:min-h-0">
+        <section className="flex flex-col md:flex-1 md:min-h-0">
           <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-[0.6em] md:gap-[1em] mb-[0.5em]">
             <img src="/logo.png" alt="Grupo Hibiscus" className="logo-q h-[2.6em] w-auto justify-self-center md:justify-self-start" />
             <div className="flex flex-wrap items-baseline justify-center gap-x-[0.7em] gap-y-[0.2em] leading-tight">
@@ -419,7 +420,52 @@ export function QuadroView({ quadro, mes, onDiaClick, grande, onMes, onIrPara, e
           </div>
         </section>
 
-        {/* Tarifas */}
+      {/* Importante + KPIs */}
+      <div className="grid gap-[0.8em] grid-cols-1 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)] md:shrink-0 text-[0.85em]">
+        <section className="rounded-xl border border-amber-200 bg-amber-50/50 p-[0.5em]">
+          <h3 className="font-semibold text-amber-800 bg-amber-100 rounded px-[0.5em] py-[0.15em] mb-[0.25em] inline-block">Importante</h3>
+          {quadro.importante.length === 0
+            ? <p className="text-slate-400">Nenhum aviso</p>
+            : <ImportanteLista itens={quadro.importante} rolar={grande} />}
+        </section>
+        {quadro.kpis.slice(0, 2).map(b => (
+          <section key={b.nome} className="rounded-xl border border-slate-200 p-[0.5em]">
+            <h3 className="font-semibold text-indigo-800 mb-[0.2em]">KPI Vendas · {b.nome}</h3>
+            <table className="w-full tabular-nums text-[0.95em] leading-tight">
+              <thead>
+                <tr className="text-slate-500">
+                  <th className="text-left font-normal"> </th>
+                  <th className="font-normal text-right">Mês</th>
+                  <th className="font-normal text-right">Meta</th>
+                </tr>
+              </thead>
+              <tbody>
+                {b.linhas.map(l => {
+                  const real = l.meta > 0 ? Math.round((l.mes / l.meta) * 100) : null;
+                  const pct = real === null ? null : Math.min(100, real);
+                  const corBarra = real === null ? '' : real >= 100 ? 'bg-emerald-500' : real >= 60 ? 'bg-amber-400' : 'bg-rose-400';
+                  return (
+                    <tr key={l.nome} className="border-t border-slate-100 align-middle">
+                      <td className="py-[0.05em]">
+                        {l.nome}
+                        {pct !== null && <div className="h-[0.3em] w-full rounded-full bg-slate-100 mt-[0.15em]"><div className={`h-full rounded-full ${corBarra}`} style={{ width: `${pct}%` }} /></div>}
+                      </td>
+                      <td className="text-right">
+                        {fmt(l.mes)}
+                        {real !== null && <span className="ml-[0.3em] text-slate-400 text-[0.85em]">{real}%</span>}
+                      </td>
+                      <td className="text-right font-medium">{fmt(l.meta)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </section>
+        ))}
+      </div>
+        </div>
+
+        {/* Tarifas, próximas tarifas e maré: coluna exclusiva */}
         <section className="flex flex-col gap-[0.8em] md:min-h-0 md:overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {tarifasVisiveis(quadro.tarifas, hoje).map(g => (
             <div key={g.nome} className="rounded-xl border border-slate-200 overflow-hidden shrink-0">
@@ -450,49 +496,6 @@ export function QuadroView({ quadro, mes, onDiaClick, grande, onMes, onIrPara, e
         </section>
       </div>
 
-      {/* Importante + KPIs */}
-      <div className="grid gap-[1em] grid-cols-1 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        <section className="rounded-xl border border-amber-200 bg-amber-50/50 p-[0.7em]">
-          <h3 className="font-semibold text-amber-800 bg-amber-100 rounded px-[0.5em] py-[0.15em] mb-[0.4em] inline-block">Importante</h3>
-          {quadro.importante.length === 0
-            ? <p className="text-slate-400">Nenhum aviso</p>
-            : <ImportanteLista itens={quadro.importante} rolar={grande} />}
-        </section>
-        {quadro.kpis.slice(0, 2).map(b => (
-          <section key={b.nome} className="rounded-xl border border-slate-200 p-[0.7em]">
-            <h3 className="font-semibold text-indigo-800 mb-[0.4em]">KPI Vendas · {b.nome}</h3>
-            <table className="w-full tabular-nums text-[0.9em]">
-              <thead>
-                <tr className="text-slate-500">
-                  <th className="text-left font-normal"> </th>
-                  <th className="font-normal text-right">Mês</th>
-                  <th className="font-normal text-right">Meta</th>
-                </tr>
-              </thead>
-              <tbody>
-                {b.linhas.map(l => {
-                  const real = l.meta > 0 ? Math.round((l.mes / l.meta) * 100) : null;
-                  const pct = real === null ? null : Math.min(100, real);
-                  const corBarra = real === null ? '' : real >= 100 ? 'bg-emerald-500' : real >= 60 ? 'bg-amber-400' : 'bg-rose-400';
-                  return (
-                    <tr key={l.nome} className="border-t border-slate-100 align-middle">
-                      <td className="py-[0.15em]">
-                        {l.nome}
-                        {pct !== null && <div className="h-[0.3em] w-full rounded-full bg-slate-100 mt-[0.15em]"><div className={`h-full rounded-full ${corBarra}`} style={{ width: `${pct}%` }} /></div>}
-                      </td>
-                      <td className="text-right">
-                        {fmt(l.mes)}
-                        {real !== null && <span className="ml-[0.3em] text-slate-400 text-[0.85em]">{real}%</span>}
-                      </td>
-                      <td className="text-right font-medium">{fmt(l.meta)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </section>
-        ))}
-      </div>
       <p className="text-center text-[0.7em] text-slate-400">
         Desenvolvido por <a href="https://h8publi.com.br" target="_blank" rel="noopener noreferrer" className="font-semibold hover:underline">H8 Publi</a>
       </p>
