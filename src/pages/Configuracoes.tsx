@@ -4,35 +4,7 @@ import QRCode from 'qrcode';
 import { useSectors } from '../hooks/useSectors';
 import { TELAS_TV, useGradeTv, saveGradeTv, atualizarTvs, ItemGrade } from '../hooks/useTvGrade';
 
-const DEFAULT_PASSWORD      = 'Admin@!$';
 const DEFAULT_LIDER_PASSWORD = '@Hibiscus';
-
-async function fetchConfig(): Promise<{ adminPassword: string; liderPassword: string }> {
-  try {
-    const r = await fetch('/api/goals?type=config');
-    const { config } = await r.json();
-    return {
-      adminPassword: config?.adminPassword ?? DEFAULT_PASSWORD,
-      liderPassword: config?.liderPassword ?? DEFAULT_LIDER_PASSWORD,
-    };
-  } catch { return { adminPassword: DEFAULT_PASSWORD, liderPassword: DEFAULT_LIDER_PASSWORD }; }
-}
-
-async function fetchSenhaAtual(): Promise<string> {
-  try {
-    const r = await fetch('/api/goals?type=config');
-    const { config } = await r.json();
-    return config?.adminPassword ?? DEFAULT_PASSWORD;
-  } catch { return DEFAULT_PASSWORD; }
-}
-
-async function salvarSenha(nova: string): Promise<void> {
-  await fetch('/api/goals?type=config', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ adminPassword: nova }),
-  });
-}
 
 const LINKS_OPERACIONAIS = [
   { label: 'App / Entrada',    path: '/entrada',   desc: 'Controle de ocupação dos lounges' },
@@ -75,9 +47,9 @@ function TrocaSenha() {
     if (nova.length < 6)   { setMsg({ ok: false, text: 'A nova senha deve ter ao menos 6 caracteres.' }); return; }
     setLoading(true); setMsg(null);
     try {
-      const senhaArmazenada = await fetchSenhaAtual();
-      if (atual !== senhaArmazenada) { setMsg({ ok: false, text: 'Senha atual incorreta.' }); return; }
-      await salvarSenha(nova);
+      const r = await fetch('/api/goals?type=config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminPassword: nova, senhaAtual: atual }) });
+      if (r.status === 401) { setMsg({ ok: false, text: 'Senha atual incorreta.' }); return; }
+      if (!r.ok) throw new Error('falha');
       setMsg({ ok: true, text: 'Senha alterada com sucesso!' });
       setAtual(''); setNova(''); setConfirma('');
     } catch { setMsg({ ok: false, text: 'Erro ao salvar. Tente novamente.' }); }
@@ -148,11 +120,10 @@ function SenhaLider() {
     if (nova.length < 4)   { setMsg({ ok: false, text: 'Mínimo de 4 caracteres.' }); return; }
     setLoading(true);
     try {
-      const cfg = await fetchConfig();
       await fetch('/api/goals?type=config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ adminPassword: cfg.adminPassword, liderPassword: nova }),
+        body: JSON.stringify({ liderPassword: nova }),
       });
       setMsg({ ok: true, text: 'Senha do líder alterada!' });
       setNova(''); setConfirma('');

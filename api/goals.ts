@@ -38,12 +38,16 @@ export default async function handler(req: any, res: any) {
   if (type === 'config') {
     if (req.method === 'GET') {
       const stored = await kvGet('dashboard:config');
-      if (stored && typeof stored === 'object') { const { quadroPassword: _q, ...resto } = stored as any; return res.json({ config: resto }); }
+      if (stored && typeof stored === 'object') { const { quadroPassword: _q, adminPassword: _a, ...resto } = stored as any; return res.json({ config: resto }); }
       return res.json({ config: stored ?? null });
     }
     if (req.method === 'POST') {
       const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {};
-      const current = (await kvGet('dashboard:config')) ?? {};
+      const current = ((await kvGet('dashboard:config')) ?? {}) as any;
+      const senhaAdmin = String(current.adminPassword ?? 'Admin@!$');
+      // A senha de administrador nunca sai do servidor: o login e a troca são conferidos aqui
+      if (body.acao === 'verificarAdmin') return res.json({ ok: String(body.senha ?? '') === senhaAdmin });
+      if (body.adminPassword && String(body.senhaAtual ?? '') !== senhaAdmin) return res.status(401).json({ ok: false, erro: 'Senha atual incorreta' });
       const updated = { ...current };
       if (body.adminPassword) updated.adminPassword = String(body.adminPassword).slice(0, 100);
       await kvSet('dashboard:config', updated);

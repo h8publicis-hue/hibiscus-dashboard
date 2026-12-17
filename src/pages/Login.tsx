@@ -1,7 +1,5 @@
 import { useState, FormEvent } from 'react';
 
-const DEFAULT_PASSWORD = 'Admin@!$';
-
 interface LoginProps {
   onLogin: () => void;
 }
@@ -16,10 +14,9 @@ export function Login({ onLogin }: LoginProps) {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/goals?type=config');
-      const { config } = await res.json();
-      const stored = config?.adminPassword ?? DEFAULT_PASSWORD;
-      if (password === stored) {
+      const res = await fetch('/api/goals?type=config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'verificarAdmin', senha: password }) });
+      const { ok } = await res.json();
+      if (ok) {
         localStorage.setItem('hibiscus-admin-auth-v2', 'ok');
         onLogin();
       } else {

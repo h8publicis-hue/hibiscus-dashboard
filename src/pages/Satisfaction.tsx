@@ -692,9 +692,9 @@ function RevisaoNps({ suspeitas, suspeitasBaixas, revisadas, ajustadas, onChange
     e.preventDefault();
     setVerificando(true); setErroSenha('');
     try {
-      const r = await fetch('/api/goals?type=config', { cache: 'no-store' });
-      const { config } = await r.json();
-      if (senha === (config?.adminPassword ?? 'Admin@!$')) {
+      const r = await fetch('/api/goals?type=config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'verificarAdmin', senha }) });
+      const { ok } = await r.json();
+      if (ok) {
         try { sessionStorage.setItem(REVISAO_KEY, 'ok'); } catch { /* ignore */ }
         setLiberado(true); setAberto(true); setPedindoSenha(false); setSenha('');
       } else setErroSenha('Senha incorreta.');
