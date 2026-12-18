@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { CANAIS_PREVISAO, CAPACIDADE, CASAS, Casa, CanaisDia, DiaPrevisao, Previsao, QtdCanal, canaisDa, ocupacaoCasa, totaisDia, usePrevisao } from '../hooks/usePrevisao';
+import { CANAIS_PREVISAO, CAPACIDADE, CASAS, Casa, CanaisDia, DiaPrevisao, Previsao, QtdCanal, canaisDa, PAYTOUR_MAX, ocupacaoCasa, paytourPessoas, totaisDia, usePrevisao } from '../hooks/usePrevisao';
 import { hojeBRT, nomeMes } from '../components/QuadroView';
 
 const DIAS_SEM = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -23,6 +23,16 @@ function Disponivel({ disponivel }: { disponivel: number }) {
     : <span className="text-rose-600 font-semibold">{fmt(-disponivel)} acima</span>;
 }
 
+function PaytourLinha({ n, className = '' }: { n: number; className?: string }) {
+  if (!n) return null;
+  const acima = n > PAYTOUR_MAX;
+  return (
+    <div className={`flex justify-between gap-2 ${acima ? 'text-red-600 font-semibold' : 'text-slate-600'} ${className}`}>
+      <span>Paytour</span><span className={`tabular-nums ${acima ? '' : 'font-semibold text-slate-900'}`}>{fmt(n)}/{PAYTOUR_MAX}{acima ? ` (+${n - PAYTOUR_MAX})` : ''}</span>
+    </div>
+  );
+}
+
 function BlocoCasaDesktop({ d, casa }: { d?: DiaPrevisao; casa: Casa }) {
   const o = ocupacaoCasa(d, casa);
   if (!(o.beach || o.loungeQtd || o.loungePessoas)) return null;
@@ -39,6 +49,7 @@ function BlocoCasaDesktop({ d, casa }: { d?: DiaPrevisao; casa: Casa }) {
         <div className="flex justify-between"><span>Beach</span><span className="font-semibold text-slate-900">{fmt(o.beach)}</span></div>
         <div className="flex justify-between gap-2"><span>Lounge</span><span className="font-semibold text-slate-900 whitespace-nowrap">{o.loungeQtd}{casa === 'hbc' ? `/${CAPACIDADE.lounges}` : ''}</span></div>
         <div className="text-right text-xs text-slate-500 whitespace-nowrap">{fmt(o.loungePessoas)} pessoas nos lounges</div>
+        <PaytourLinha n={paytourPessoas(d, casa)} className="border-t border-slate-200 mt-1 pt-1" />
       </div>
     </div>
   );
@@ -90,6 +101,7 @@ function CartaoDiaMobile({ dia, data, semana, d, ehHoje, onDiaClick }: { dia: nu
                     <div><span className="text-slate-500">Beach </span><span className="font-semibold">{fmt(o.beach)}</span></div>
                     <div className="text-right"><span className="text-slate-500">Lounge </span><span className="font-semibold">{o.loungeQtd}{c.id === 'hbc' ? `/${CAPACIDADE.lounges}` : ''}</span><span className="text-slate-500"> · {fmt(o.loungePessoas)} pess.</span></div>
                   </div>
+                  <PaytourLinha n={paytourPessoas(d, c.id)} className="text-sm mt-1" />
                 </div>
               );
             })}
@@ -192,7 +204,7 @@ function EditorDia({ data, dia, onClose, onSave }: { data: string; dia?: DiaPrev
             const q = (canais as any)[c.id] as QtdCanal | undefined;
             return (
               <div key={c.id} className="rounded-lg border border-slate-200 p-2">
-                <div className="text-sm font-medium mb-1">{c.nome}</div>
+                <div className="text-sm font-medium mb-1 flex justify-between">{c.nome}{c.id === 'paytour' && (() => { const n = (q?.beach || 0) + (q?.loungePessoas || 0); return <span className={`tabular-nums ${n > PAYTOUR_MAX ? 'text-red-600 font-semibold' : 'text-slate-500 font-normal'}`}>{n}/{PAYTOUR_MAX}{n > PAYTOUR_MAX ? ' · acima do limite' : ''}</span>; })()}</div>
                 <div className="grid grid-cols-3 gap-2">
                   {([['beach', 'Beach (pess.)'], ['loungeQtd', 'Lounges (qtd)'], ['loungePessoas', 'Lounge (pess.)']] as const).map(([campo, rot]) => (
                     <label key={campo} className="block">

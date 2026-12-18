@@ -21,6 +21,13 @@ export const canaisDa = (d: DiaPrevisao | undefined, casa: Casa): CanaisDia => (
 export interface Previsao { dias: Record<string, DiaPrevisao> }
 
 // Capacidade do HBC (o HMEC ainda não tem capacidade definida: aparece só em números)
+// Limite diário de pessoas do canal Paytour (pode-se lançar mais; o excedente aparece em vermelho)
+export const PAYTOUR_MAX = 50;
+export function paytourPessoas(d: DiaPrevisao | undefined, casa: Casa): number {
+  const q = canaisDa(d, casa).paytour;
+  return q ? (q.beach || 0) + (q.loungePessoas || 0) : 0;
+}
+
 export const CAPACIDADE = { beach: 600, lounges: 16, total: 600 };
 // Ocupação total de uma casa = pessoas no Beach + pessoas nos lounges (limite de 600 por casa)
 export function ocupacaoCasa(d: DiaPrevisao | undefined, casa: Casa) {
