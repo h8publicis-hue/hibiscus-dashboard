@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { CheckCircle, AlertTriangle, Users, Waves, LayoutDashboard, Bell, CalendarDays, Check, Upload, LogOut, Printer, Megaphone, X, Trash2, ArrowRight } from 'lucide-react';
+import { CheckCircle, AlertTriangle, Users, Waves, LayoutDashboard, Bell, CalendarDays, Check, Upload, LogOut, Printer, Megaphone, X, Trash2, ArrowRight, Pencil } from 'lucide-react';
 import { useAviso } from '../hooks/useAviso';
 import { useBeachTables, AREAS, AREA_COLORS } from '../hooks/useBeachTables';
 import type { MesaArea } from '../hooks/useBeachTables';
@@ -325,6 +325,7 @@ function BoxEscala() {
   const [saving, setSaving]             = useState(false);
   const [printing, setPrinting]         = useState(false);
   const [ausenciaOpen, setAusenciaOpen] = useState<number | null>(null);
+  const [renomeando, setRenomeando]   = useState<number | null>(null);
 
   const agora = new Date();
   const h = agora.getHours();
@@ -339,6 +340,7 @@ function BoxEscala() {
           faltou: false,
         }));
     setDraft(base);
+    setRenomeando(null);
     setEditando(true);
   }
 
@@ -694,7 +696,24 @@ function BoxEscala() {
                     {g.cor && (
                       <span className={`w-3 h-3 rounded-full shrink-0 ${COR_GARCOM.find(c => c.value === g.cor)?.bg ?? ''}`} />
                     )}
-                    <span className="flex-1 text-sm font-semibold text-gray-800 dark:text-white truncate">{g.nome}</span>
+                    {renomeando === i ? (
+                      <input
+                        autoFocus
+                        value={g.nome}
+                        maxLength={40}
+                        onChange={e => setDraft(prev => prev.map((x, xi) => xi === i ? { ...x, nome: e.target.value.toUpperCase() } : x))}
+                        onBlur={() => { setDraft(prev => prev.map((x, xi) => xi === i && !x.nome.trim() ? { ...x, nome: 'SEM NOME' } : x)); setRenomeando(null); }}
+                        onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+                        className="flex-1 min-w-0 text-sm font-semibold text-gray-800 dark:text-white border border-blue-300 rounded-lg px-2 py-0.5 bg-white dark:bg-gray-700"
+                      />
+                    ) : (
+                      <>
+                        <span className="flex-1 text-sm font-semibold text-gray-800 dark:text-white truncate">{g.nome}</span>
+                        <button onClick={() => setRenomeando(i)} aria-label={`Editar nome de ${g.nome}`} title="Editar nome" className="text-gray-400 hover:text-blue-600 shrink-0 p-1">
+                          <Pencil size={13} />
+                        </button>
+                      </>
+                    )}
                     <button
                       onClick={() => setDraft(prev => prev.map((x, xi) => xi === i ? { ...x, area: x.area === 'lounge' ? 'beach' : 'lounge', setor: x.area === 'lounge' ? 'salao' : undefined } : x))}
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 border transition-colors ${g.area === 'lounge' ? 'bg-purple-100 text-purple-700 border-purple-300 hover:bg-purple-200' : 'bg-blue-100 text-blue-700 border-blue-300 hover:bg-blue-200'}`}
