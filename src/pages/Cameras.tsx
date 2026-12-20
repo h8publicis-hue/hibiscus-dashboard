@@ -21,7 +21,7 @@ export function CameraRecortada({ url, nome, interativa = false, className = '' 
     return () => ro.disconnect();
   }, []);
   return (
-    <div ref={caixa} className={`relative overflow-hidden bg-black ${className}`} style={{ aspectRatio: `${VID.w} / ${VID.h}` }}>
+    <div ref={caixa} className={`relative overflow-hidden bg-white ${className}`} style={{ aspectRatio: `${VID.w} / ${VID.h}` }}>
       <iframe
         src={url} title={nome} tabIndex={interativa ? 0 : -1} allow="autoplay; fullscreen" allowFullScreen
         className={`absolute top-0 left-0 border-0 origin-top-left ${interativa ? '' : 'pointer-events-none'}`}
@@ -33,7 +33,7 @@ export function CameraRecortada({ url, nome, interativa = false, className = '' 
 
 export function CamerasTv() {
   return (
-    <div className="h-screen w-screen bg-black grid grid-cols-1 md:grid-cols-2 gap-1 p-1 content-center">
+    <div className="h-screen w-screen bg-white grid grid-cols-1 md:grid-cols-2 gap-1 p-1 content-center">
       {CAMERAS.map(c => <CameraRecortada key={c.url} url={c.url} nome={c.nome} interativa className="w-full" />)}
     </div>
   );
