@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Video, X } from 'lucide-react';
-import { CAMERAS } from '../pages/Cameras';
+import { CAMERAS, CameraRecortada } from '../pages/Cameras';
 
 // Miniaturas ao vivo das câmeras na lateral; ao clicar, a câmera abre grande no meio da tela
 export function CamerasSidebar({ expandido }: { expandido: boolean }) {
@@ -19,7 +19,7 @@ export function CamerasSidebar({ expandido }: { expandido: boolean }) {
           <span className="px-1 text-[11px] text-gray-400 flex items-center gap-1"><Video size={12} /> Câmeras</span>
           {CAMERAS.map((c, i) => (
             <button key={c.url} onClick={() => setAberta(i)} title={`Ampliar ${c.nome}`} className="relative w-full aspect-video overflow-hidden rounded-lg border border-gray-200 dark:border-gray-600 bg-slate-900 hover:ring-2 hover:ring-emerald-400 transition">
-              {aberta === null && <iframe src={c.url} title={c.nome} tabIndex={-1} allow="autoplay" className="absolute top-0 left-0 border-0 pointer-events-none origin-top-left" style={{ width: '800px', height: '450px', transform: 'scale(0.2)' }} />}
+              {aberta === null && <CameraRecortada url={c.url} nome={c.nome} className="absolute inset-0 w-full h-full" />}
               <span className="absolute bottom-0 left-0 right-0 bg-black/50 text-white text-[10px] px-1 text-left">{c.nome}</span>
             </button>
           ))}
@@ -41,9 +41,7 @@ export function CamerasSidebar({ expandido }: { expandido: boolean }) {
               </div>
               <button onClick={() => setAberta(null)} aria-label="Fechar" className="p-1 rounded hover:bg-white/20"><X size={22} /></button>
             </div>
-            <div className="aspect-video w-full rounded-xl overflow-hidden bg-black">
-              <iframe key={aberta} src={CAMERAS[aberta].url} title={CAMERAS[aberta].nome} allow="autoplay; fullscreen" allowFullScreen className="w-full h-full border-0" />
-            </div>
+            <CameraRecortada key={aberta} url={CAMERAS[aberta].url} nome={CAMERAS[aberta].nome} interativa className="w-full rounded-xl" />
           </div>
         </div>
       )}
