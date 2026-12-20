@@ -86,6 +86,27 @@ function EditorDia({ data, notas, onClose, onSave }: { data: string; notas: Nota
   );
 }
 
+// Abre uma página imprimível (ou "Salvar como PDF") com todas as tarifas de uma casa, em ordem de data
+function imprimirTarifario(tarifas: QuadroT['tarifas'], casa: 'hbc' | 'hmec') {
+  const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const chave = (g: { de?: string }) => { const m = (g.de ?? '').match(/^(\d+)\/(\d+)(?:\/(\d+))?/); return m ? Number(m[3] ?? 2026) * 10000 + Number(m[2]) * 100 + Number(m[1]) : 0; };
+  const grupos = tarifas.filter(g => casaDaTarifa(g) === casa).sort((a, b) => chave(a) - chave(b));
+  const titulo = casa === 'hbc' ? 'Hibiscus Beach Club (HBC)' : 'Hibiscus Mar e Cia (HMEC)';
+  const blocos = grupos.map(g => {
+    const nome = g.nome.replace(/^Tarifa · (Hibiscus|Mar e Cia) · /, '').replace(/^Tarifa · /, '');
+    const per = g.de || g.ate ? `${g.de ?? ''} a ${g.ate ?? ''}` : '';
+    return `<div class=b><h3>${esc(nome)}</h3><p>${esc(per)}</p><table><tr><th></th><th>Cartão</th><th>Pix</th></tr>${g.itens.map(i => `<tr><td>${esc(i.nome)}</td><td>${esc(i.cartao || '–')}</td><td>${esc(i.pix || '–')}</td></tr>`).join('')}</table></div>`;
+  }).join('');
+  const w = window.open('', '_blank');
+  if (!w) { window.alert('Permita pop-ups para imprimir.'); return; }
+  const hoje = new Date().toLocaleDateString('pt-BR');
+  w.document.write(`<!doctype html><meta charset=utf-8><title>Tarifário ${casa.toUpperCase()}</title><style>@page{margin:14mm}body{font:12px Arial;color:#222}h1{font-size:20px;margin:12px 0 2px;color:#0d9488}.s{color:#666;margin:0 0 14px}.g{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}.b{border:1px solid #ddd;border-radius:6px;padding:8px;break-inside:avoid}h3{margin:0;font-size:13px}p{margin:2px 0 6px;color:#666;font-size:11px}table{width:100%;border-collapse:collapse}td,th{padding:2px 4px;border-top:1px solid #eee;text-align:right}td:first-child,th:first-child{text-align:left}th{font-weight:normal;color:#888}</style><img src="${window.location.origin}/logo.png" style="height:56px"><h1>Tarifário · ${titulo}</h1><p class=s>Uso interno · valores em R$ · atualizado em ${hoje}</p><div class=g>${blocos || 'Nenhuma tarifa cadastrada.'}</div>`);
+  w.document.close();
+  const img = w.document.querySelector('img');
+  const imprimir = () => { w.focus(); w.print(); };
+  if (img && !img.complete) { img.onload = imprimir; img.onerror = imprimir; } else setTimeout(imprimir, 200);
+}
+
 function Quadro_() {
   const { quadro, saving, salvar } = useQuadro(0); // sem polling: evita sobrescrever a edição
   const [escuro, setEscuro] = useEscuro();
@@ -188,6 +209,8 @@ function Quadro_() {
               if (!novas.length) { window.alert('O tarifário 2026/2027 já está carregado.'); return; }
               if (window.confirm(`Adicionar ${novas.length} períodos do tarifário 2026/2027? As tarifas atuais continuam; depois clique em Salvar.`)) edit(c => ({ ...c, tarifas: [...c.tarifas, ...JSON.parse(JSON.stringify(novas))] }));
             }} className="text-sm text-indigo-700 underline">Carregar tarifário 2026/2027</button>
+            <button onClick={() => imprimirTarifario(q.tarifas, 'hbc')} className="text-sm text-indigo-700 underline">Imprimir tarifário HBC</button>
+            <button onClick={() => imprimirTarifario(q.tarifas, 'hmec')} className="text-sm text-indigo-700 underline">Imprimir tarifário HMEC</button>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
             {q.tarifas.map((g, gi) => (
