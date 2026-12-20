@@ -2,6 +2,7 @@ import { NavLink } from 'react-router-dom';
 import { LayoutDashboard, Smile, Activity, Bell, UtensilsCrossed, Settings, FileText, BookOpen, Map, ChevronRight, Monitor, ClipboardList, Compass } from 'lucide-react';
 import clsx from 'clsx';
 import { useState, useEffect } from 'react';
+import { CamerasSidebar } from './CamerasSidebar';
 
 interface SidebarProps {
   overviewAlerts: number;
@@ -96,6 +97,8 @@ export function Sidebar({ overviewAlerts, surveyAlerts }: SidebarProps) {
       <nav className="flex flex-col gap-1 flex-1">
         {mainItems.map(renderLink)}
       </nav>
+
+      <CamerasSidebar expandido={open} />
 
       <div className="border-t border-gray-100 dark:border-gray-700 pt-2 mt-2 flex flex-col gap-1">
         <button

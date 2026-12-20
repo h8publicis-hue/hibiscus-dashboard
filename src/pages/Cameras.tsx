@@ -1,5 +1,5 @@
 // Monitoramento: duas câmeras estratégicas lado a lado (links de visualização do UniFi Protect)
-const CAMERAS = [
+export const CAMERAS = [
   { nome: 'Câmera 1', url: 'https://monitor.ui.com/904a9fe6-de44-4d70-bc96-3d581573d041' },
   { nome: 'Câmera 2', url: 'https://monitor.ui.com/5d9dcf4a-41ad-4c7e-87bf-780deed3ecbc' },
 ];
