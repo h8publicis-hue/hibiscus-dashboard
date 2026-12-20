@@ -59,7 +59,7 @@ export function TvGrade({ onExit }: { onExit?: () => void }) {
   }
   return (
     <div className="fixed inset-0 bg-gray-900">
-      <iframe key={atual.id + pos} src={atual.tela.src} title={atual.tela.nome} className="absolute inset-0 w-full h-full border-0" />
+      <iframe key={atual.id + pos} src={atual.tela.src} title={atual.tela.nome} allow="autoplay; fullscreen" className="absolute inset-0 w-full h-full border-0" />
       {onExit && (
         <button onClick={onExit} title="Sair do Modo TV"
           className="absolute top-2 right-2 z-20 px-2.5 py-1 rounded-lg bg-black/70 text-white text-xs opacity-0 hover:opacity-100 focus:opacity-100 transition-opacity">
