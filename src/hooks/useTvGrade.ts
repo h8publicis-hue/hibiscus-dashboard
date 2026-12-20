@@ -11,7 +11,7 @@ export const TELAS_TV: TelaTv[] = [
   { id: 'ocupacao', nome: 'Mapa de Ocupação', desc: 'Mesas e lounges (somente leitura)', src: '/mapa-ocupacao?t=@Hibiscus' },
   { id: 'quadro',   nome: 'Quadro de Avisos', desc: 'Calendário, avisos, KPIs e tarifas', src: '/quadro-tv' },
   { id: 'previsao', nome: 'Previsão de Ocupação', desc: 'Calendário de ocupação HBC e HMEC', src: '/previsao' },
-  { id: 'cameras', nome: 'Câmeras', desc: 'Monitoramento: 2 câmeras estratégicas', src: '/cameras' },
+  { id: 'cameras', nome: 'Câmeras', desc: 'Faixa fixa à direita com as 2 câmeras, o tempo todo', src: '/cameras' },
 ];
 
 export const GRADE_PADRAO: ItemGrade[] = TELAS_TV.map(t => ({ id: t.id, ativo: t.id === 'overview', segundos: 60 }));
