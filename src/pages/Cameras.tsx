@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 // Monitoramento: duas câmeras estratégicas (links de visualização do UniFi Protect)
 // `expira`: validade do link de compartilhamento (aparece no rodapé da página do UniFi), se houver. Ao trocar o link, atualize aqui.
 export const CAMERAS: { nome: string; url: string; expira?: string }[] = [
-  { nome: 'Câmera 1', url: 'https://monitor.ui.com/904a9fe6-de44-4d70-bc96-3d581573d041' },
-  { nome: 'Câmera 2', url: 'https://monitor.ui.com/5d9dcf4a-41ad-4c7e-87bf-780deed3ecbc', expira: '2026-12-21T12:50:00-03:00' },
+  { nome: 'Portaria', url: 'https://monitor.ui.com/904a9fe6-de44-4d70-bc96-3d581573d041' },
+  { nome: 'Recepção Beach', url: 'https://monitor.ui.com/5d9dcf4a-41ad-4c7e-87bf-780deed3ecbc', expira: '2026-12-21T12:50:00-03:00' },
 ];
 
 // Aviso de validade do link: vencido ou vencendo em menos de 48 h
