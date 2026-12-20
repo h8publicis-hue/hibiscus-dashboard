@@ -5,6 +5,9 @@ import { useEffect, useRef, useState } from 'react';
 export const CAMERAS: { nome: string; url: string; expira?: string }[] = [
   { nome: 'Portaria', url: 'https://monitor.ui.com/904a9fe6-de44-4d70-bc96-3d581573d041' },
   { nome: 'Recepção Beach', url: 'https://monitor.ui.com/5d9dcf4a-41ad-4c7e-87bf-780deed3ecbc', expira: '2026-12-21T12:50:00-03:00' },
+  // Vagas livres: para usar, preencha o nome e o link de compartilhamento do UniFi
+  { nome: 'Câmera 3', url: '' },
+  { nome: 'Câmera 4', url: '' },
 ];
 
 // Aviso de validade do link: vencido ou vencendo em menos de 48 h
@@ -40,8 +43,15 @@ export function CameraRecortada({ url, nome, expira, interativa = false, classNa
     ro.observe(el); setEscala(el.clientWidth / VID.w);
     return () => ro.disconnect();
   }, []);
+  if (!url) {
+    return (
+      <div className={`flex items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 text-xs text-slate-400 ${className}`} style={{ aspectRatio: `${VID.w} / ${VID.h}` }}>
+        {nome} · livre
+      </div>
+    );
+  }
   return (
-    <div ref={caixa} className={`relative overflow-hidden bg-white ${className}`} style={{ aspectRatio: `${VID.w} / ${VID.h}` }}>
+    <div ref={caixa} className={`relative overflow-hidden rounded-xl bg-white ${className}`} style={{ aspectRatio: `${VID.w} / ${VID.h}` }}>
       <iframe
         key={rodada} src={url} title={nome} tabIndex={interativa ? 0 : -1} allow="autoplay; fullscreen" allowFullScreen
         className={`absolute top-0 left-0 border-0 origin-top-left ${interativa ? '' : 'pointer-events-none'}`}

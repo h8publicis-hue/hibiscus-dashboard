@@ -78,7 +78,7 @@ export function TvGrade({ onExit }: { onExit?: () => void }) {
       )}
       </div>
       {comCameras && (
-        <div className="w-[24vw] shrink-0 bg-white flex flex-col justify-center gap-1 p-1">
+        <div className="w-[23vw] shrink-0 bg-white flex flex-col justify-center gap-2 p-2">
           {CAMERAS.map(c => <CameraRecortada key={c.url} url={c.url} nome={c.nome} expira={c.expira} interativa className="w-full" />)}
         </div>
       )}
