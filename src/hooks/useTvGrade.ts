@@ -1,7 +1,15 @@
 import { useEffect, useState } from 'react';
 
 export interface TelaTv { id: string; nome: string; desc: string; src: string; }
-export interface ItemGrade { id: string; ativo: boolean; segundos: number; }
+export interface ItemGrade { id: string; ativo: boolean; segundos: number; nome?: string; url?: string; }
+
+export const ehExterna = (g: { id: string }) => g.id.startsWith('ext-');
+
+// Tela (nome/desc/src) de um item da grade: fixa da lista ou link externo cadastrado
+export function telaDoItem(g: ItemGrade): TelaTv | undefined {
+  if (ehExterna(g)) return g.url ? { id: g.id, nome: g.nome || 'Link externo', desc: g.url, src: g.url } : undefined;
+  return TELAS_TV.find(t => t.id === g.id);
+}
 
 // Telas disponíveis para a grade do Modo TV
 export const TELAS_TV: TelaTv[] = [
@@ -19,7 +27,7 @@ export const GRADE_PADRAO: ItemGrade[] = TELAS_TV.map(t => ({ id: t.id, ativo: t
 // Completa/ordena a grade salva com as telas conhecidas (telas novas entram desativadas no fim)
 export function normalizarGrade(salva: ItemGrade[] | null | undefined): ItemGrade[] {
   if (!salva || salva.length === 0) return GRADE_PADRAO;
-  const conhecidas = salva.filter(g => TELAS_TV.some(t => t.id === g.id));
+  const conhecidas = salva.filter(g => TELAS_TV.some(t => t.id === g.id) || (ehExterna(g) && !!g.url));
   const faltantes = TELAS_TV.filter(t => !conhecidas.some(g => g.id === t.id)).map(t => ({ id: t.id, ativo: false, segundos: 30 }));
   return [...conhecidas, ...faltantes];
 }

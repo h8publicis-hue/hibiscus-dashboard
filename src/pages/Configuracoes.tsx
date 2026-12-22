@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Key, Link2, LogOut, Check, X, Copy, ExternalLink, QrCode, Tags, Plus, RotateCcw, LifeBuoy, Trash2 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useSectors } from '../hooks/useSectors';
-import { TELAS_TV, useGradeTv, saveGradeTv, atualizarTvs, ItemGrade } from '../hooks/useTvGrade';
+import { telaDoItem, ehExterna, useGradeTv, saveGradeTv, atualizarTvs, ItemGrade } from '../hooks/useTvGrade';
 
 const DEFAULT_LIDER_PASSWORD = '@Hibiscus';
 
@@ -331,7 +331,15 @@ function TvGradeEditor() {
   const [grade, setGrade] = useGradeTv();
   const [msg, setMsg] = useState('');
   const [copiado, setCopiado] = useState(false);
+  const [novoNome, setNovoNome] = useState('');
+  const [novoUrl, setNovoUrl] = useState('');
   if (!grade) return <p className="text-xs text-gray-400">Carregando…</p>;
+  const adicionar = () => {
+    const url = novoUrl.trim();
+    if (!/^https:\/\/\S+$/i.test(url)) { setMsg('O link precisa começar com https://'); return; }
+    setGrade([...grade, { id: `ext-${Date.now().toString(36)}`, ativo: true, segundos: 30, nome: novoNome.trim() || 'Link externo', url }]);
+    setNovoNome(''); setNovoUrl(''); setMsg('Link adicionado. Clique em Salvar grade.');
+  };
   const link = `${window.location.origin}/tv`;
   const copiar = async () => {
     try { await navigator.clipboard.writeText(link); setCopiado(true); setTimeout(() => setCopiado(false), 2000); }
@@ -360,7 +368,7 @@ function TvGradeEditor() {
       </div>
       <div className="flex flex-col gap-2">
         {grade.map((g, i) => {
-          const t = TELAS_TV.find(x => x.id === g.id); if (!t) return null;
+          const t = telaDoItem(g); if (!t) return null;
           return (
             <div key={g.id} className={`flex items-center gap-3 rounded-xl border px-3 py-2 ${g.ativo ? 'border-brand-300 bg-brand-50/40 dark:bg-gray-700/40' : 'border-gray-200 dark:border-gray-700'}`}>
               <input type="checkbox" checked={g.ativo} onChange={e => mudar(i, { ativo: e.target.checked })} className="w-4 h-4 accent-emerald-600" />
@@ -374,6 +382,9 @@ function TvGradeEditor() {
                   className="w-16 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1 text-sm text-right disabled:opacity-40" />
                 s
               </label>
+              {ehExterna(g) && (
+                <button onClick={() => { setMsg(''); setGrade(grade.filter((_, k) => k !== i)); }} title="Remover link" className="text-xs text-red-500 hover:text-red-700">Remover</button>
+              )}
               <div className="flex flex-col">
                 <button onClick={() => mover(i, -1)} disabled={i === 0} className="text-gray-400 hover:text-gray-700 disabled:opacity-20 text-xs leading-none">▲</button>
                 <button onClick={() => mover(i, 1)} disabled={i === grade.length - 1} className="text-gray-400 hover:text-gray-700 disabled:opacity-20 text-xs leading-none">▼</button>
@@ -381,6 +392,15 @@ function TvGradeEditor() {
             </div>
           );
         })}
+      </div>
+      <div className="rounded-xl border border-dashed border-gray-300 dark:border-gray-600 px-3 py-2 flex flex-col gap-2">
+        <p className="text-xs font-semibold text-gray-600 dark:text-gray-300">Adicionar link externo</p>
+        <div className="flex flex-wrap gap-2">
+          <input value={novoNome} onChange={e => setNovoNome(e.target.value)} placeholder="Nome (ex.: Painel de vendas)" className="flex-1 min-w-[140px] rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1 text-sm" />
+          <input value={novoUrl} onChange={e => setNovoUrl(e.target.value)} placeholder="https://..." className="flex-[2] min-w-[180px] rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1 text-sm font-mono" />
+          <button onClick={adicionar} className="px-3 py-1 rounded-lg border border-gray-300 dark:border-gray-600 text-xs font-semibold text-gray-700 dark:text-gray-200">Adicionar</button>
+        </div>
+        <p className="text-[11px] text-gray-400">Só https. Alguns sites bloqueiam exibição dentro de outra página e aparecem em branco.</p>
       </div>
       <div className="flex items-center gap-3">
         <button onClick={salvar} className="px-4 py-2 rounded-xl bg-gray-900 text-white text-sm font-semibold">Salvar grade</button>

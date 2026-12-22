@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CAMERAS, CameraRecortada } from './Cameras';
-import { fetchGradeTv, fetchRevTv, ItemGrade, TELAS_TV } from '../hooks/useTvGrade';
+import { fetchGradeTv, fetchRevTv, ItemGrade, telaDoItem } from '../hooks/useTvGrade';
 
 // Player do Modo TV: alterna as telas ativas da grade, cada uma pelo tempo configurado
 export function TvGrade({ onExit }: { onExit?: () => void }) {
@@ -33,7 +33,7 @@ export function TvGrade({ onExit }: { onExit?: () => void }) {
   // "Câmeras" não entra no rodízio: quando ativa, vira uma faixa fixa à direita durante todo o Modo TV
   const comCameras = !!grade?.some(g => g.id === 'cameras' && g.ativo);
   const telas = useMemo(
-    () => (grade ?? []).filter(g => g.ativo && g.id !== 'cameras').map(g => ({ ...g, tela: TELAS_TV.find(t => t.id === g.id)! })).filter(g => g.tela),
+    () => (grade ?? []).filter(g => g.ativo && g.id !== 'cameras').map(g => ({ ...g, tela: telaDoItem(g)! })).filter(g => g.tela),
     [grade],
   );
   const chave = telas.map(t => `${t.id}:${t.segundos}`).join('|');
