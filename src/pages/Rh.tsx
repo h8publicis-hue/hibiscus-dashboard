@@ -13,7 +13,7 @@ function clamp(n: number, min: number, max: number) {
   return Math.min(max, Math.max(min, n));
 }
 
-async function fetchOcc(): Promise<OccupancyState> {
+async function fetchOcc(): Promise<OccupancyState | null> {
   try {
     const r = await fetch('/api/ocupacao');
     if (!r.ok) throw new Error();
@@ -26,7 +26,7 @@ async function fetchOcc(): Promise<OccupancyState> {
       colaboradores: clamp(d.colaboradores ?? 0, 0, 999),
       loungeObs:     Array(SPACE_CONFIGS.lounge.count).fill('').map((_, i) => d.loungeObs?.[i] ?? ''),
     };
-  } catch { return { ...DEFAULT }; }
+  } catch { return null; }
 }
 
 async function saveOcc(state: OccupancyState) {
@@ -410,12 +410,21 @@ export function Rh() {
   const [loading, setLoading]   = useState(true);
   const saveTimer               = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const lido = useRef(false);
   useEffect(() => {
-    fetchOcc().then(d => { setOcc(d); setLoading(false); });
+    let vivo = true; let t: ReturnType<typeof setTimeout>;
+    const tentar = () => fetchOcc().then(d => {
+      if (!vivo) return;
+      if (d) { lido.current = true; setOcc(d); setLoading(false); }
+      else t = setTimeout(tentar, 5000); // falhou: tenta de novo sem mostrar/salvar zeros
+    });
+    tentar();
+    return () => { vivo = false; clearTimeout(t); };
   }, []);
 
   const update = useCallback((next: OccupancyState) => {
     setOcc(next);
+    if (!lido.current) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
       await saveOcc(next);

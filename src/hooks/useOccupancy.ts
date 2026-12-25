@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { OccupancyState, SPACE_CONFIGS, LOUNGE_INFO_EMPTY } from '../types';
 
 const DEFAULT_STATE: OccupancyState = {
@@ -21,7 +21,8 @@ function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
 }
 
-async function fetchOcc(): Promise<OccupancyState> {
+// Devolve null se a leitura falhar: nunca inventa um estado zerado (evita salvar zeros por cima dos dados reais)
+async function fetchOcc(): Promise<OccupancyState | null> {
   try {
     const r = await fetch('/api/ocupacao');
     if (!r.ok) throw new Error();
@@ -45,16 +46,16 @@ async function fetchOcc(): Promise<OccupancyState> {
       loungeCtz:     d.loungeCtz     ?? 0,
     };
   } catch {
-    return { ...DEFAULT_STATE };
+    return null;
   }
 }
 
-async function saveOcc(state: OccupancyState): Promise<void> {
+async function saveOcc(state: OccupancyState, zerar = false): Promise<void> {
   try {
     await fetch('/api/ocupacao', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(state),
+      body: JSON.stringify({ ...state, zerar }),
     });
   } catch { /* ignore */ }
 }
@@ -72,19 +73,21 @@ export interface OccupancyActions {
 
 export function useOccupancy(): [OccupancyState, OccupancyActions] {
   const [state, setState] = useState<OccupancyState>({ ...DEFAULT_STATE, lounges: Array(SPACE_CONFIGS.lounge.count).fill(0) });
+  const carregado = useRef(false);
 
   // Carrega do servidor na montagem e polling a cada 30s
   useEffect(() => {
     let cancelled = false;
-    const load = () => fetchOcc().then(d => { if (!cancelled) setState(d); });
+    const load = () => fetchOcc().then(d => { if (!cancelled && d) { carregado.current = true; setState(d); } });
     load();
     const id = setInterval(load, 30_000);
     return () => { cancelled = true; clearInterval(id); };
   }, []);
 
-  const update = useCallback((next: OccupancyState) => {
+  const update = useCallback((next: OccupancyState, zerar = false) => {
     setState(next);
-    saveOcc(next);
+    if (!carregado.current) return; // nunca leu do servidor: não grava (evita sobrescrever com zeros)
+    saveOcc(next, zerar);
   }, []);
 
   const actions: OccupancyActions = {
@@ -104,13 +107,13 @@ export function useOccupancy(): [OccupancyState, OccupancyActions] {
     setColaboradores: (n) => update({ ...state, colaboradores: clamp(n, 0, 999) }),
     resetSilent: () => {
       const emptyData = Array(SPACE_CONFIGS.lounge.count).fill(null).map(() => ({ ...LOUNGE_INFO_EMPTY }));
-      update({ beach: 0, lounges: Array(SPACE_CONFIGS.lounge.count).fill(0), prime: 0, parceiros: 0, colaboradores: state.colaboradores, loungeObs: Array(SPACE_CONFIGS.lounge.count).fill(''), loungeData: emptyData, beachChdFree: 0, beachChd: 0, beachCtz: 0, beachAlmoco: 0, beachCondo: 0, loungeChdFree: 0, loungeChd: 0, loungeCtz: 0 });
+      update({ beach: 0, lounges: Array(SPACE_CONFIGS.lounge.count).fill(0), prime: 0, parceiros: 0, colaboradores: state.colaboradores, loungeObs: Array(SPACE_CONFIGS.lounge.count).fill(''), loungeData: emptyData, beachChdFree: 0, beachChd: 0, beachCtz: 0, beachAlmoco: 0, beachCondo: 0, loungeChdFree: 0, loungeChd: 0, loungeCtz: 0 }, true);
     },
     reset: async () => {
       if (window.confirm('Zerar todos os contadores de ocupação?')) {
         await fetch('/api/fluxo-snapshot', { method: 'POST' }).catch(() => {});
         const emptyData = Array(SPACE_CONFIGS.lounge.count).fill(null).map(() => ({ ...LOUNGE_INFO_EMPTY }));
-        update({ beach: 0, lounges: Array(SPACE_CONFIGS.lounge.count).fill(0), prime: 0, parceiros: 0, colaboradores: 0, loungeObs: Array(SPACE_CONFIGS.lounge.count).fill(''), loungeData: emptyData, beachChdFree: 0, beachChd: 0, beachCtz: 0, beachAlmoco: 0, beachCondo: 0, loungeChdFree: 0, loungeChd: 0, loungeCtz: 0 });
+        update({ beach: 0, lounges: Array(SPACE_CONFIGS.lounge.count).fill(0), prime: 0, parceiros: 0, colaboradores: 0, loungeObs: Array(SPACE_CONFIGS.lounge.count).fill(''), loungeData: emptyData, beachChdFree: 0, beachChd: 0, beachCtz: 0, beachAlmoco: 0, beachCondo: 0, loungeChdFree: 0, loungeChd: 0, loungeCtz: 0 }, true);
       }
     },
   };

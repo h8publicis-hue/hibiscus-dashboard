@@ -177,6 +177,11 @@ export default async function handler(req: any, res: any) {
     return res.status(405).end();
   }
 
+  // ── Backup/auditoria da ocupação ─────────────────────────────────────────────
+  if (action === 'backup' && req.method === 'GET') {
+    return res.json({ backup: await kvGet('ocupacao:backup'), log: (await kvGet('ocupacao:log')) ?? [] });
+  }
+
   // ── OCUPAÇÃO GET ──────────────────────────────────────────────────────────────
   if (req.method === 'GET') {
     try {
@@ -192,6 +197,20 @@ export default async function handler(req: any, res: any) {
   // ── OCUPAÇÃO POST ─────────────────────────────────────────────────────────────
   if (req.method === 'POST') {
     const d   = req.body;
+    // Proteção: gravação zerada por cima de dados reais só passa com pedido explícito (botão Zerar)
+    const soma = (o: any) => (Number(o?.beach) || 0) + (Number(o?.prime) || 0) + (Number(o?.parceiros) || 0) + (Number(o?.beachCondo) || 0)
+      + (Array.isArray(o?.lounges) ? o.lounges.reduce((a: number, b: unknown) => a + (Number(b) || 0), 0) : 0);
+    const atual = await kvGet('ocupacao');
+    const logEvento = async (tipo: string) => {
+      const log = ((await kvGet('ocupacao:log')) as any[]) ?? [];
+      log.unshift({ em: new Date().toISOString(), tipo, antes: soma(atual), ip: String(req.headers?.['x-forwarded-for'] ?? '').split(',')[0], ua: String(req.headers?.['user-agent'] ?? '').slice(0, 120) });
+      await kvSet('ocupacao:log', log.slice(0, 30));
+    };
+    if (atual && soma(atual) > 0) await kvSet('ocupacao:backup', { ...atual, backupEm: new Date().toISOString() });
+    if (soma(atual) >= 5 && soma(d) === 0) {
+      if (!d?.zerar) { await logEvento('bloqueado'); return res.status(409).json({ blocked: true, reason: 'zero por cima de dados' }); }
+      await logEvento('zerado');
+    }
     const obs = Array.isArray(d.loungeObs)  ? d.loungeObs  : [];
     const ld  = Array.isArray(d.loungeData) ? d.loungeData : [];
     const data = {
