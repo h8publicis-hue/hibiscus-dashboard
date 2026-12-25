@@ -15,8 +15,12 @@ function todayBRT(): string {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Recife' });
 }
 
-async function kvGet(key: string) {
+const _cache = new Map<string, { t: number; v: any }>();
+const _inv = (key: string) => { _cache.delete(key); };
+async function kvGet(key: string, ttlMs = 0) {
   if (!KV_URL || !KV_TOKEN) return null;
+  const hit = _cache.get(key);
+  if (ttlMs && hit && Date.now() - hit.t < ttlMs) return hit.v;
   let j: any = null; let ultimo = '';
   for (let t = 0; t < 2; t++) {   // tenta 2x; falha do banco vira erro (antes virava "vazio")
     try {
@@ -28,12 +32,15 @@ async function kvGet(key: string) {
   }
   if (!j) throw new Error(ultimo || 'KV falhou');
   const result = j?.result;
-  if (!result) return null;
-  try { return typeof result === 'string' ? JSON.parse(result) : result; } catch { return null; }
+  let v: any = null;
+  if (result) { try { v = typeof result === 'string' ? JSON.parse(result) : result; } catch { v = null; } }
+  if (ttlMs) _cache.set(key, { t: Date.now(), v });
+  return v;
 }
 
 async function kvSet(key: string, value: unknown) {
   if (!KV_URL || !KV_TOKEN) return;
+  _inv(key);
   await fetch(`${KV_URL}/set/${encodeURIComponent(key)}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${KV_TOKEN}`, 'Content-Type': 'text/plain' },
@@ -191,9 +198,9 @@ export default async function handler(req: any, res: any) {
   // ── OCUPAÇÃO GET ──────────────────────────────────────────────────────────────
   if (req.method === 'GET') {
     try {
-      const occ  = (await kvGet('ocupacao')) ?? DEFAULT_OCC;
+      const occ  = (await kvGet('ocupacao', 5000)) ?? DEFAULT_OCC;
       const hoje = todayBRT();
-      const reservas = (await kvGet(`reservas:${hoje}`)) ?? [];
+      const reservas = (await kvGet(`reservas:${hoje}`, 5000)) ?? [];
       return res.json({ ...occ, reservasHoje: reservas });
     } catch (e: any) {
       console.error('[ocupacao] KV', e?.message);

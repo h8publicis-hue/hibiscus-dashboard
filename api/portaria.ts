@@ -9,15 +9,18 @@ function todayBRT(): string {
 
 function kvKey(date: string) { return `portaria:${date}`; }
 
+const _cache = new Map<string, { t: number; v: number }>();
 // Lança erro se o banco falhar (antes devolvia 0 e a tela zerava). Tenta 2x.
-async function kvGet(key: string): Promise<number> {
+async function kvGet(key: string, ttlMs = 0): Promise<number> {
   if (!KV_URL || !KV_TOKEN) throw new Error('KV não configurado');
+  const hit = _cache.get(key);
+  if (ttlMs && hit && Date.now() - hit.t < ttlMs) return hit.v;
   let ultimo = '';
   for (let t = 0; t < 2; t++) {
     try {
       const r = await fetch(`${KV_URL}/get/${encodeURIComponent(key)}`, { headers: { Authorization: `Bearer ${KV_TOKEN}` } });
       const j = await r.json() as any;
-      if (r.ok && !j?.error) return Number(j?.result ?? 0) || 0;
+      if (r.ok && !j?.error) { const v = Number(j?.result ?? 0) || 0; if (ttlMs) _cache.set(key, { t: Date.now(), v }); return v; }
       ultimo = `${r.status} ${String(j?.error ?? '').slice(0, 160)}`;
     } catch (e: any) { ultimo = String(e?.message ?? e).slice(0, 160); }
   }
@@ -26,6 +29,7 @@ async function kvGet(key: string): Promise<number> {
 
 async function kvSet(key: string, value: number) {
   if (!KV_URL || !KV_TOKEN) return;
+  _cache.delete(key);
   await fetch(`${KV_URL}/set/${encodeURIComponent(key)}?ex=${25 * 60 * 60}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${KV_TOKEN}`, 'Content-Type': 'text/plain' },
@@ -41,7 +45,7 @@ export default async function handler(req: any, res: any) {
   const key   = kvKey(today);
 
   if (req.method === 'GET') {
-    try { return res.json({ date: today, count: await kvGet(key) }); }
+    try { return res.json({ date: today, count: await kvGet(key, 5000) }); }
     catch (e: any) { console.error('[portaria] KV', e.message); return res.status(503).json({ error: 'kv', detalhe: e.message }); }
   }
 

@@ -6,21 +6,32 @@
 const KV_URL   = process.env.KV_REST_API_URL   ?? '';
 const KV_TOKEN = process.env.KV_REST_API_TOKEN ?? '';
 
-async function kvGet(key: string) {
+const _cache = new Map<string, { t: number; v: any }>();
+const _inv = (key: string) => { _cache.delete(key); };
+
+// Falha do banco = erro (antes virava "vazio" e o GET recriava as mesas do zero por cima dos dados!)
+async function kvGet(key: string, ttlMs = 0) {
   if (!KV_URL || !KV_TOKEN) return null;
-  try {
-    const r = await fetch(`${KV_URL}/get/${encodeURIComponent(key)}`, {
-      headers: { Authorization: `Bearer ${KV_TOKEN}` },
-    });
-    const j = await r.json() as any;
-    const result = j?.result;
-    if (!result) return null;
-    return typeof result === 'string' ? JSON.parse(result) : result;
-  } catch { return null; }
+  const hit = _cache.get(key);
+  if (ttlMs && hit && Date.now() - hit.t < ttlMs) return hit.v;
+  let ultimo = '';
+  for (let t = 0; t < 2; t++) {
+    try {
+      const r = await fetch(`${KV_URL}/get/${encodeURIComponent(key)}`, { headers: { Authorization: `Bearer ${KV_TOKEN}` } });
+      const j = await r.json() as any;
+      if (!r.ok || j?.error) { ultimo = `${r.status} ${String(j?.error ?? '').slice(0, 160)}`; continue; }
+      const result = j?.result;
+      const v = !result ? null : (typeof result === 'string' ? JSON.parse(result) : result);
+      if (ttlMs) _cache.set(key, { t: Date.now(), v });
+      return v;
+    } catch (e: any) { ultimo = String(e?.message ?? e).slice(0, 160); }
+  }
+  throw new Error(ultimo || 'KV falhou');
 }
 
 async function kvSet(key: string, value: unknown) {
   if (!KV_URL || !KV_TOKEN) return;
+  _inv(key);
   await fetch(`${KV_URL}/set/${encodeURIComponent(key)}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${KV_TOKEN}`, 'Content-Type': 'text/plain' },
@@ -77,6 +88,15 @@ function buildInitialEstado() {
 }
 
 export default async function handler(req: any, res: any) {
+  try { return await tratar(req, res); }
+  catch (e: any) {
+    console.error('[mesas] KV', e?.message);
+    res.setHeader('Content-Type', 'application/json');
+    return res.status(503).json({ error: 'kv', detalhe: String(e?.message ?? e) });
+  }
+}
+
+async function tratar(req: any, res: any) {
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Cache-Control', 'no-store');
 
@@ -88,7 +108,7 @@ export default async function handler(req: any, res: any) {
   }
 
   if (req.method === 'GET') {
-    let [config, estado] = await Promise.all([kvGet('mesas:config'), kvGet('mesas:estado')]);
+    let [config, estado] = await Promise.all([kvGet('mesas:config', 5000), kvGet('mesas:estado', 5000)]);
 
     if (!config) {
       config = buildInitialConfig();

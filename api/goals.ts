@@ -6,21 +6,32 @@ const KV_KEY        = 'dashboard:goals';
 const KV_KEY_AVISO  = 'dashboard:aviso';
 const TTL_SEC  = 365 * 24 * 3600; // 1 ano
 
-async function kvGet(key: string) {
+const _cache = new Map<string, { t: number; v: any }>();
+const _inv = (key: string) => { _cache.delete(key); };
+
+// Leitura com cache curto (só nos GET) e erro de verdade se o banco falhar (antes virava "vazio")
+async function kvGet(key: string, ttlMs = 0) {
   if (!KV_URL || !KV_TOKEN) return null;
-  try {
-    const r = await fetch(`${KV_URL}/get/${encodeURIComponent(key)}`, {
-      headers: { Authorization: `Bearer ${KV_TOKEN}` },
-    });
-    const j = await r.json() as any;
-    const raw = j?.result;
-    if (!raw) return null;
-    return typeof raw === 'string' ? JSON.parse(raw) : raw;
-  } catch { return null; }
+  const hit = _cache.get(key);
+  if (ttlMs && hit && Date.now() - hit.t < ttlMs) return hit.v;
+  let ultimo = '';
+  for (let t = 0; t < 2; t++) {
+    try {
+      const r = await fetch(`${KV_URL}/get/${encodeURIComponent(key)}`, { headers: { Authorization: `Bearer ${KV_TOKEN}` } });
+      const j = await r.json() as any;
+      if (!r.ok || j?.error) { ultimo = `${r.status} ${String(j?.error ?? '').slice(0, 160)}`; continue; }
+      const raw = j?.result;
+      const v = !raw ? null : (typeof raw === 'string' ? JSON.parse(raw) : raw);
+      if (ttlMs) _cache.set(key, { t: Date.now(), v });
+      return v;
+    } catch (e: any) { ultimo = String(e?.message ?? e).slice(0, 160); }
+  }
+  throw new Error(ultimo || 'KV falhou');
 }
 
 async function kvSet(key: string, value: unknown) {
   if (!KV_URL || !KV_TOKEN) return;
+  _inv(key);
   await fetch(`${KV_URL}/set/${encodeURIComponent(key)}?ex=${TTL_SEC}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${KV_TOKEN}`, 'Content-Type': 'text/plain' },
@@ -29,6 +40,16 @@ async function kvSet(key: string, value: unknown) {
 }
 
 export default async function handler(req: any, res: any) {
+  try { return await tratar(req, res); }
+  catch (e: any) {
+    console.error('[goals] KV', e?.message);
+    res.setHeader('Content-Type', 'application/json');
+    return res.status(503).json({ error: 'kv', detalhe: String(e?.message ?? e) });
+  }
+}
+
+async function tratar(req: any, res: any) {
+  const kg = (k: string) => kvGet(k, req.method === 'GET' ? 5000 : 0);
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Cache-Control', 'no-store');
 
@@ -37,13 +58,13 @@ export default async function handler(req: any, res: any) {
   // ── Config (senha admin) ────────────────────────────────────────────────────
   if (type === 'config') {
     if (req.method === 'GET') {
-      const stored = await kvGet('dashboard:config');
+      const stored = await kg('dashboard:config');
       if (stored && typeof stored === 'object') { const { quadroPassword: _q, adminPassword: _a, ...resto } = stored as any; return res.json({ config: resto }); }
       return res.json({ config: stored ?? null });
     }
     if (req.method === 'POST') {
       const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {};
-      const current = ((await kvGet('dashboard:config')) ?? {}) as any;
+      const current = ((await kg('dashboard:config')) ?? {}) as any;
       const senhaAdmin = String(current.adminPassword ?? 'Admin@!$');
       // A senha de administrador nunca sai do servidor: o login e a troca são conferidos aqui
       if (body.acao === 'verificarAdmin') return res.json({ ok: String(body.senha ?? '') === senhaAdmin });
@@ -58,8 +79,8 @@ export default async function handler(req: any, res: any) {
   // ── Grade do Modo TV (telas + tempo de cada) ─────────────────────────────────
   if (type === 'tvgrade') {
     if (req.method === 'GET') {
-      const stored = await kvGet('dashboard:tvgrade');
-      const rev = (await kvGet('dashboard:tvrev')) ?? 0;
+      const stored = await kg('dashboard:tvgrade');
+      const rev = (await kg('dashboard:tvrev')) ?? 0;
       return res.json({ grade: stored ?? null, rev });
     }
     if (req.method === 'POST') {
@@ -83,14 +104,14 @@ export default async function handler(req: any, res: any) {
   // ── Revisão do NPS (correções humanas de classificação) ──────────────────────
   if (type === 'npsfix') {
     if (req.method === 'GET') {
-      return res.json({ fixes: (await kvGet('dashboard:nps-fixes')) ?? {} });
+      return res.json({ fixes: (await kg('dashboard:nps-fixes')) ?? {} });
     }
     if (req.method === 'POST') {
       const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {};
       const id = String(body.id ?? '').slice(0, 120);
       const cls = body.cls;
       if (!id || !['arretado', 'oxente', 'putz', null].includes(cls)) return res.status(400).json({ error: 'dados inválidos' });
-      const fixes = ((await kvGet('dashboard:nps-fixes')) ?? {}) as Record<string, any>;
+      const fixes = ((await kg('dashboard:nps-fixes')) ?? {}) as Record<string, any>;
       if (cls === null) delete fixes[id];
       else fixes[id] = { cls, em: Date.now() };
       await kvSet('dashboard:nps-fixes', fixes);
@@ -102,7 +123,7 @@ export default async function handler(req: any, res: any) {
   // ── Tags de setor das avaliações ─────────────────────────────────────────────
   if (type === 'tags') {
     if (req.method === 'GET') {
-      const stored = await kvGet('dashboard:sector-tags');
+      const stored = await kg('dashboard:sector-tags');
       return res.json({ tags: stored ?? {} });
     }
     if (req.method === 'POST') {
@@ -118,12 +139,12 @@ export default async function handler(req: any, res: any) {
   if (type === 'ajuda') {
     const KEY = 'dashboard:ajuda';
     if (req.method === 'GET') {
-      const stored = await kvGet(KEY);
+      const stored = await kg(KEY);
       return res.json({ pedidos: Array.isArray(stored?.pedidos) ? stored.pedidos : [] });
     }
     if (req.method === 'POST') {
       const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {};
-      const stored = await kvGet(KEY);
+      const stored = await kg(KEY);
       let pedidos: any[] = Array.isArray(stored?.pedidos) ? stored.pedidos : [];
       if (body.acao === 'resolver') {
         pedidos = pedidos.map(p => p.id === body.id ? { ...p, resolvido: !!body.resolvido } : p);
@@ -149,7 +170,7 @@ export default async function handler(req: any, res: any) {
 
   if (type === 'aviso') {
     if (req.method === 'GET') {
-      const stored = await kvGet(KV_KEY_AVISO);
+      const stored = await kg(KV_KEY_AVISO);
       const avisos = Array.isArray(stored?.avisos) ? stored.avisos : [];
       return res.json({ avisos });
     }
@@ -180,7 +201,7 @@ export default async function handler(req: any, res: any) {
     }
 
     if (req.method === 'GET') {
-      const results = await Promise.all(months.map(m => kvGet(`dashboard:vendas:${m}`)));
+      const results = await Promise.all(months.map(m => kg(`dashboard:vendas:${m}`)));
       const merged: Record<string, unknown> = {};
       for (const r of results.reverse()) {
         if (r && typeof r === 'object') Object.assign(merged, r);
@@ -193,7 +214,7 @@ export default async function handler(req: any, res: any) {
       const entry = body.entry as { date?: string; [k: string]: unknown } | undefined;
       if (!entry?.date) return res.status(400).json({ error: 'entry.date required' });
       const monthKey = `dashboard:vendas:${entry.date.slice(0, 7)}`;
-      const existing = (await kvGet(monthKey)) ?? {};
+      const existing = (await kg(monthKey)) ?? {};
       const updated  = { ...existing, [entry.date]: entry };
       await kvSet(monthKey, updated);
       return res.json({ ok: true });
@@ -206,7 +227,7 @@ export default async function handler(req: any, res: any) {
 
     if (req.method === 'GET') {
       const token = req.query?.token as string | undefined;
-      const escalas: any[] = (await kvGet(KV_ESCALAS)) ?? [];
+      const escalas: any[] = (await kg(KV_ESCALAS)) ?? [];
       if (token) {
         const found = escalas.find((e: any) => e.token === token);
         if (!found) return res.status(404).json({ error: 'Escala não encontrada' });
@@ -222,7 +243,7 @@ export default async function handler(req: any, res: any) {
       const id = 'e_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
       const token = Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
       const nova = { id, mes, token, sheets, uploadedAt: new Date().toISOString() };
-      const existentes: any[] = (await kvGet(KV_ESCALAS)) ?? [];
+      const existentes: any[] = (await kg(KV_ESCALAS)) ?? [];
       await kvSet(KV_ESCALAS, [nova, ...existentes].slice(0, 8));
       return res.json({ ok: true, id, token });
     }
@@ -231,7 +252,7 @@ export default async function handler(req: any, res: any) {
       const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {};
       const { id } = body;
       if (!id) return res.status(400).json({ error: 'id obrigatório' });
-      const existentes: any[] = (await kvGet(KV_ESCALAS)) ?? [];
+      const existentes: any[] = (await kg(KV_ESCALAS)) ?? [];
       await kvSet(KV_ESCALAS, existentes.filter((e: any) => e.id !== id));
       return res.json({ ok: true });
     }
@@ -240,12 +261,12 @@ export default async function handler(req: any, res: any) {
   // ── Previsão de ocupação (calendário preenchido à mão) ───────────────────────
   if (type === 'previsao') {
     if (req.method === 'GET') {
-      const stored = await kvGet('dashboard:previsao');
+      const stored = await kg('dashboard:previsao');
       return res.json({ previsao: stored ?? null });
     }
     if (req.method === 'POST') {
       const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {};
-      const cfg = ((await kvGet('dashboard:config')) ?? {}) as any;
+      const cfg = ((await kg('dashboard:config')) ?? {}) as any;
       const senhaQuadro = String(cfg.quadroPassword ?? cfg.adminPassword ?? 'Admin@!$');
       if (String(body.senha ?? '') !== senhaQuadro) return res.status(401).json({ ok: false, erro: 'Senha incorreta' });
       const CANAIS = ['paytour', 'luck', 'navio', 'diretoria', 'agenda'];
@@ -276,13 +297,13 @@ export default async function handler(req: any, res: any) {
   // ── Quadro de Avisos (calendário, importante, KPIs, tarifas) ─────────────────
   if (type === 'quadro') {
     if (req.method === 'GET') {
-      const stored = await kvGet('dashboard:quadro');
+      const stored = await kg('dashboard:quadro');
       return res.json({ quadro: stored ?? null });
     }
     if (req.method === 'POST') {
       const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {};
       // Senha do Quadro: a própria (quadroPassword) ou, se ainda não definida, a senha de administrador
-      const cfg = ((await kvGet('dashboard:config')) ?? {}) as any;
+      const cfg = ((await kg('dashboard:config')) ?? {}) as any;
       const senhaQuadro = String(cfg.quadroPassword ?? cfg.adminPassword ?? 'Admin@!$');
       if (String(body.senha ?? '') !== senhaQuadro) return res.status(401).json({ ok: false, erro: 'Senha incorreta' });
       if (body.acao === 'login') return res.json({ ok: true });
@@ -331,7 +352,7 @@ export default async function handler(req: any, res: any) {
 
   // ── Metas ────────────────────────────────────────────────────────────────────
   if (req.method === 'GET') {
-    const goals = await kvGet(KV_KEY);
+    const goals = await kg(KV_KEY);
     return res.json({ goals: goals ?? null });
   }
 
