@@ -9,15 +9,19 @@ function todayBRT(): string {
 
 function kvKey(date: string) { return `portaria:${date}`; }
 
+// Lança erro se o banco falhar (antes devolvia 0 e a tela zerava). Tenta 2x.
 async function kvGet(key: string): Promise<number> {
-  if (!KV_URL || !KV_TOKEN) return 0;
-  try {
-    const r = await fetch(`${KV_URL}/get/${encodeURIComponent(key)}`, {
-      headers: { Authorization: `Bearer ${KV_TOKEN}` },
-    });
-    const j = await r.json() as any;
-    return Number(j?.result ?? 0) || 0;
-  } catch { return 0; }
+  if (!KV_URL || !KV_TOKEN) throw new Error('KV não configurado');
+  let ultimo = '';
+  for (let t = 0; t < 2; t++) {
+    try {
+      const r = await fetch(`${KV_URL}/get/${encodeURIComponent(key)}`, { headers: { Authorization: `Bearer ${KV_TOKEN}` } });
+      const j = await r.json() as any;
+      if (r.ok && !j?.error) return Number(j?.result ?? 0) || 0;
+      ultimo = `${r.status} ${String(j?.error ?? '').slice(0, 160)}`;
+    } catch (e: any) { ultimo = String(e?.message ?? e).slice(0, 160); }
+  }
+  throw new Error(ultimo || 'KV falhou');
 }
 
 async function kvSet(key: string, value: number) {
@@ -37,8 +41,8 @@ export default async function handler(req: any, res: any) {
   const key   = kvKey(today);
 
   if (req.method === 'GET') {
-    const count = await kvGet(key);
-    return res.json({ date: today, count });
+    try { return res.json({ date: today, count: await kvGet(key) }); }
+    catch (e: any) { console.error('[portaria] KV', e.message); return res.status(503).json({ error: 'kv', detalhe: e.message }); }
   }
 
   if (req.method === 'POST') {
@@ -48,7 +52,9 @@ export default async function handler(req: any, res: any) {
     // set: substitui o valor inteiro (para zerar com senha)
     const set   = body.set !== undefined ? Number(body.set) : null;
 
-    const current = await kvGet(key);
+    let current = 0;
+    try { current = await kvGet(key); }
+    catch (e: any) { console.error('[portaria] KV', e.message); return res.status(503).json({ error: 'kv', detalhe: e.message }); }
     const next    = set !== null ? Math.max(0, set) : Math.max(0, current + delta);
     // Zerar um contador com 5+ entradas exige a senha (conferida aqui, no servidor)
     if (next === 0 && current >= 5) {

@@ -594,7 +594,7 @@ export function Overview({ period, goals: _goals, occupancy }: OverviewProps) {
   const [portariaCount, setPortariaCount] = useState<number | null>(null);
   useEffect(() => {
     let cancelled = false;
-    const load = () => fetch('/api/portaria').then(r => r.json()).then((j: any) => { if (!cancelled) setPortariaCount(Number(j.count ?? 0)); }).catch(() => {});
+    const load = () => fetch('/api/portaria').then(r => { if (!r.ok) throw new Error(); return r.json(); }).then((j: any) => { if (!cancelled) setPortariaCount(Number(j.count ?? 0)); }).catch(() => {});
     load();
     const id = setInterval(load, 60_000);
     return () => { cancelled = true; clearInterval(id); };

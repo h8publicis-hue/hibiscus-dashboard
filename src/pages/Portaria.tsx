@@ -19,10 +19,10 @@ const OCC_DEFAULT: OccupancyState = {
   parceiros: 0, colaboradores: 0, loungeObs: [],
 };
 
-async function fetchOcc(): Promise<OccupancyState> {
+async function fetchOcc(): Promise<OccupancyState | null> {
   try {
     const r = await fetch('/api/ocupacao');
-    if (!r.ok) return OCC_DEFAULT;
+    if (!r.ok) return null;
     const j = await r.json() as any;
     return {
       beach: Number(j.beach ?? 0),
@@ -34,7 +34,7 @@ async function fetchOcc(): Promise<OccupancyState> {
       loungeData: j.loungeData,
       reservasHoje: j.reservasHoje,
     };
-  } catch { return OCC_DEFAULT; }
+  } catch { return null; }
 }
 
 function AvisoCard({ text }: { text: string }) {
@@ -154,13 +154,13 @@ function clamp(n: number, min: number, max: number) {
   return Math.min(max, Math.max(min, n));
 }
 
-async function fetchCount(): Promise<number> {
+async function fetchCount(): Promise<number | null> {
   try {
     const r = await fetch('/api/portaria');
-    if (!r.ok) return 0;
+    if (!r.ok) return null;
     const j = await r.json() as any;
     return clamp(Number(j.count ?? 0), 0, MAX);
-  } catch { return 0; }
+  } catch { return null; }
 }
 
 async function saveCount(value: number, senha = ''): Promise<boolean> {
@@ -216,17 +216,20 @@ export function Portaria() {
   const [loading, setLoading] = useState(true);
   const [occ,     setOcc]     = useState<OccupancyState>(OCC_DEFAULT);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lidoP = useRef(false);
 
   useEffect(() => {
-    fetchCount().then(c => { setCount(c); setLoading(false); });
-    fetchOcc().then(setOcc);
-    const id1 = setInterval(() => fetchCount().then(setCount), 30_000);
-    const id2 = setInterval(() => fetchOcc().then(setOcc), 30_000);
+    const tenta = () => fetchCount().then(c => { if (c !== null) { lidoP.current = true; setCount(c); setLoading(false); } else setTimeout(tenta, 5000); });
+    tenta();
+    fetchOcc().then(o => { if (o) setOcc(o); });
+    const id1 = setInterval(() => fetchCount().then(c => { if (c !== null) { lidoP.current = true; setCount(c); } }), 30_000);
+    const id2 = setInterval(() => fetchOcc().then(o => { if (o) setOcc(o); }), 30_000);
     return () => { clearInterval(id1); clearInterval(id2); };
   }, []);
 
   const update = useCallback((next: number) => {
     setCount(next);
+    if (!lidoP.current) return; // não leu do servidor: não grava
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
       await saveCount(next);

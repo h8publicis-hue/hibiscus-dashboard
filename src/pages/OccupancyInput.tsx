@@ -55,7 +55,8 @@ const DEFAULT: OccupancyState = {
 
 function clamp(n: number, min: number, max: number) { return Math.min(max, Math.max(min, n)); }
 
-async function fetchOcc(): Promise<OccupancyState & { reservasHoje?: LoungeReserva[] }> {
+// null = leitura falhou (nunca devolve zeros inventados)
+async function fetchOcc(): Promise<(OccupancyState & { reservasHoje?: LoungeReserva[] }) | null> {
   try {
     const r = await fetch('/api/ocupacao');
     if (!r.ok) throw new Error();
@@ -78,7 +79,7 @@ async function fetchOcc(): Promise<OccupancyState & { reservasHoje?: LoungeReser
       loungeChd:     d.loungeChd     ?? 0,
       loungeCtz:     d.loungeCtz     ?? 0,
     };
-  } catch { return { ...DEFAULT, reservasHoje: [] }; }
+  } catch { return null; }
 }
 
 async function saveOcc(state: OccupancyState) {
@@ -437,7 +438,7 @@ function LoungeSelect({ value, onChange, data, ignoreId }: {
   useEffect(() => {
     let vivo = true;
     fetchReservas(data).then(rs => { if (vivo) setReservas(rs); });
-    if (ehHoje) fetchOcc().then(o => { if (vivo) setOcupados(o.lounges ?? []); });
+    if (ehHoje) fetchOcc().then(o => { if (vivo && o) setOcupados(o.lounges ?? []); });
     else setOcupados([]);
     return () => { vivo = false; };
   }, [data, ehHoje]);
@@ -1433,19 +1434,22 @@ export function OccupancyInput() {
   const occRef    = useRef(occ);
   occRef.current  = occ;
 
+  const lido = useRef(false);
   useEffect(() => {
-    fetchOcc().then(d => {
-      const { reservasHoje, ...rest } = d as any;
+    let vivo = true; let t: ReturnType<typeof setTimeout>;
+    const aplicar = (d: any) => {
+      const { reservasHoje, ...rest } = d;
       setOcc(rest);
       setReservas(reservasHoje ?? []);
-      setLoading(false);
+    };
+    const primeira = () => fetchOcc().then(d => {
+      if (!vivo) return;
+      if (d) { lido.current = true; aplicar(d); setLoading(false); }
+      else t = setTimeout(primeira, 5000); // falhou: tenta de novo, sem mostrar nem salvar zeros
     });
-    const id = setInterval(() => fetchOcc().then(d => {
-      const { reservasHoje, ...rest } = d as any;
-      setOcc(rest);
-      setReservas(reservasHoje ?? []);
-    }), 30_000);
-    return () => clearInterval(id);
+    primeira();
+    const id = setInterval(() => fetchOcc().then(d => { if (vivo && d) { lido.current = true; aplicar(d); } }), 30_000);
+    return () => { vivo = false; clearTimeout(t); clearInterval(id); };
   }, []);
 
   // Alerta 10h30
@@ -1465,6 +1469,7 @@ export function OccupancyInput() {
 
   const update = useCallback((next: OccupancyState) => {
     setOcc(next);
+    if (!lido.current) return; // nunca leu do servidor: não grava
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
       await saveOcc(next);

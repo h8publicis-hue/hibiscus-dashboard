@@ -14,7 +14,7 @@ function usePortaria() {
     let cancelled = false;
     const load = () =>
       fetch('/api/portaria')
-        .then(r => r.json())
+        .then(r => { if (!r.ok) throw new Error(); return r.json(); })
         .then((j: any) => { if (!cancelled) setCount(Number(j.count ?? 0)); })
         .catch(() => {});
     load();

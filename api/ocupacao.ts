@@ -17,10 +17,16 @@ function todayBRT(): string {
 
 async function kvGet(key: string) {
   if (!KV_URL || !KV_TOKEN) return null;
-  const r = await fetch(`${KV_URL}/get/${encodeURIComponent(key)}`, {
-    headers: { Authorization: `Bearer ${KV_TOKEN}` },
-  });
-  const j = await r.json() as any;
+  let j: any = null; let ultimo = '';
+  for (let t = 0; t < 2; t++) {   // tenta 2x; falha do banco vira erro (antes virava "vazio")
+    try {
+      const r = await fetch(`${KV_URL}/get/${encodeURIComponent(key)}`, { headers: { Authorization: `Bearer ${KV_TOKEN}` } });
+      const x = await r.json() as any;
+      if (r.ok && !x?.error) { j = x; break; }
+      ultimo = `${r.status} ${String(x?.error ?? '').slice(0, 160)}`;
+    } catch (e: any) { ultimo = String(e?.message ?? e).slice(0, 160); }
+  }
+  if (!j) throw new Error(ultimo || 'KV falhou');
   const result = j?.result;
   if (!result) return null;
   try { return typeof result === 'string' ? JSON.parse(result) : result; } catch { return null; }
@@ -189,8 +195,9 @@ export default async function handler(req: any, res: any) {
       const hoje = todayBRT();
       const reservas = (await kvGet(`reservas:${hoje}`)) ?? [];
       return res.json({ ...occ, reservasHoje: reservas });
-    } catch {
-      return res.json(DEFAULT_OCC);
+    } catch (e: any) {
+      console.error('[ocupacao] KV', e?.message);
+      return res.status(503).json({ error: 'kv', detalhe: String(e?.message ?? e) });
     }
   }
 
