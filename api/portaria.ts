@@ -50,6 +50,11 @@ export default async function handler(req: any, res: any) {
 
     const current = await kvGet(key);
     const next    = set !== null ? Math.max(0, set) : Math.max(0, current + delta);
+    // Zerar um contador com 5+ entradas exige a senha (conferida aqui, no servidor)
+    if (next === 0 && current >= 5) {
+      const esperada = process.env.ZERAR_SENHA ?? '';
+      if (!esperada || String(body.senha ?? '') !== esperada) return res.status(403).json({ error: 'senha incorreta', date: today, count: current });
+    }
     await kvSet(key, next);
     return res.json({ date: today, count: next });
   }

@@ -163,12 +163,15 @@ async function fetchCount(): Promise<number> {
   } catch { return 0; }
 }
 
-async function saveCount(value: number): Promise<void> {
-  await fetch('/api/portaria', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ set: value }),
-  });
+async function saveCount(value: number, senha = ''): Promise<boolean> {
+  try {
+    const r = await fetch('/api/portaria', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ set: value, senha }),
+    });
+    return r.ok;
+  } catch { return false; }
 }
 
 // ── Botão com long-press ──────────────────────────────────────────────────────
@@ -325,9 +328,9 @@ export function Portaria() {
           onClick={async () => {
             const senha = window.prompt('Digite a senha para zerar:');
             if (senha === null) return;
-            if (senha !== '@!$') { window.alert('Senha incorreta.'); return; }
             await fetch('/api/fluxo-snapshot', { method: 'POST' }).catch(() => {});
-            update(0);
+            if (!(await saveCount(0, senha))) { window.alert('Senha incorreta.'); return; }
+            setCount(0);
           }}
           className="w-full py-3 rounded-2xl border-2 border-dashed border-gray-200 text-sm text-gray-400 hover:border-red-300 hover:text-red-400 transition-colors"
         >

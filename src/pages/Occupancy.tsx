@@ -24,13 +24,13 @@ function usePortaria() {
     return () => clearInterval(id);
   }, [fetchCount]);
 
-  const update = useCallback((next: number) => {
+  const update = useCallback((next: number, senha = '') => {
     const v = Math.min(PORTARIA_MAX, Math.max(0, next));
     setCount(v);
     fetch('/api/portaria', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ set: v }),
+      body: JSON.stringify({ set: v, senha }),
     }).catch(() => {});
   }, []);
 
@@ -284,7 +284,7 @@ export function Occupancy({ occupancy, actions }: OccupancyProps) {
     if (senha === null) return;
     await fetch('/api/fluxo-snapshot', { method: 'POST' }).catch(() => {});
     if (!(await actions.resetSilent(senha))) { window.alert('Senha incorreta.'); return; }
-    portaria.update(0);
+    portaria.update(0, senha);
   }, [actions, portaria]);
 
   const showToast = useCallback((msg: string) => { setToast(msg); }, []);
