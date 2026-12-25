@@ -209,6 +209,8 @@ export default async function handler(req: any, res: any) {
     if (atual && soma(atual) > 0) await kvSet('ocupacao:backup', { ...atual, backupEm: new Date().toISOString() });
     if (soma(atual) >= 5 && soma(d) === 0) {
       if (!d?.zerar) { await logEvento('bloqueado'); return res.status(409).json({ blocked: true, reason: 'zero por cima de dados' }); }
+      const esperada = process.env.ZERAR_SENHA ?? '';
+      if (!esperada || String(d?.senha ?? '') !== esperada) { await logEvento('senha-errada'); return res.status(403).json({ error: 'senha incorreta' }); }
       await logEvento('zerado');
     }
     const obs = Array.isArray(d.loungeObs)  ? d.loungeObs  : [];

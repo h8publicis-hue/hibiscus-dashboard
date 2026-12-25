@@ -280,8 +280,10 @@ export function Occupancy({ occupancy, actions }: OccupancyProps) {
 
   const handleResetAll = useCallback(async () => {
     if (!window.confirm('Zerar todos os contadores (Beach, Lounges e Portaria)?')) return;
+    const senha = window.prompt('Digite a senha para zerar:');
+    if (senha === null) return;
     await fetch('/api/fluxo-snapshot', { method: 'POST' }).catch(() => {});
-    actions.resetSilent();
+    if (!(await actions.resetSilent(senha))) { window.alert('Senha incorreta.'); return; }
     portaria.update(0);
   }, [actions, portaria]);
 
