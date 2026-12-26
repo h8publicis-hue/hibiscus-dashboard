@@ -86,10 +86,10 @@ function buildInitialConfig() {
   return { tables };
 }
 
-function buildInitialEstado() {
+function buildInitialEstado(nums?: string[]) {
   const estado: Record<string, unknown> = {};
-  for (let i = 1; i <= 110; i++) {
-    const num = String(i).padStart(3, '0');
+  const lista = nums ?? Array.from({ length: 110 }, (_, i) => String(i + 1).padStart(3, '0'));
+  for (const num of lista) {
     estado[num] = { status: 'livre', quantidadeClientes: 0, horaOcupacao: null, garcomId: null };
   }
   return estado;
@@ -110,7 +110,8 @@ async function tratar(req: any, res: any) {
 
   // Cron Vercel usa GET — deve ser verificado ANTES do GET normal
   if (req.method === 'GET' && req.query?.action === 'reset') {
-    const estado = buildInitialEstado();
+    const cfg = (await kvGet('mesas:config')) as any;
+    const estado = buildInitialEstado(cfg?.tables?.map((t: any) => t.numero));
     await kvSet('mesas:estado', estado);
     return res.json({ ok: true, cron: true });
   }
@@ -133,6 +134,10 @@ async function tratar(req: any, res: any) {
       await kvSet('mesas:estado', estado);
     }
 
+    // mesas novas no layout sem estado ainda → livres
+    const faltam = config.tables.map((t: any) => t.numero).filter((n: string) => !estado[n]);
+    if (faltam.length) estado = { ...estado, ...buildInitialEstado(faltam) };
+
     return res.json({ tables: config.tables, estado, markerSize: config.markerSize ?? 24 });
   }
 
@@ -151,7 +156,8 @@ async function tratar(req: any, res: any) {
     }
 
     if (action === 'reset') {
-      const estado = buildInitialEstado();
+      const cfg = (await kvGet('mesas:config')) as any;
+      const estado = buildInitialEstado(cfg?.tables?.map((t: any) => t.numero));
       await kvSet('mesas:estado', estado);
       return res.json({ ok: true });
     }
