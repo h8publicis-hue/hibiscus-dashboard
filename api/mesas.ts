@@ -68,6 +68,14 @@ const INITIAL_COORDS: Record<string, [number, number]> = {
   '106':[94,72],'107':[94,68],'108':[94,64],'109':[94,60],'110':[94,56],
 };
 
+// Guarda até 30 cópias do layout (a mais recente primeiro) antes de cada alteração
+async function guardarCopia(config: any) {
+  if (!config?.tables?.length) return;
+  const hist = ((await kvGet('mesas:config:hist')) as any[] | null) ?? [];
+  hist.unshift({ ts: new Date().toISOString(), config });
+  await kvSet('mesas:config:hist', hist.slice(0, 30));
+}
+
 function buildInitialConfig() {
   const tables = Array.from({ length: 110 }, (_, i) => {
     const num = String(i + 1).padStart(3, '0');
@@ -105,6 +113,12 @@ async function tratar(req: any, res: any) {
     const estado = buildInitialEstado();
     await kvSet('mesas:estado', estado);
     return res.json({ ok: true, cron: true });
+  }
+
+  // Lista as cópias do layout: GET ?action=backups
+  if (req.method === 'GET' && req.query?.action === 'backups') {
+    const hist = ((await kvGet('mesas:config:hist')) as any[] | null) ?? [];
+    return res.json(hist.map((h, i) => ({ i, ts: h.ts, mesas: h.config?.tables?.length ?? 0, config: h.config })));
   }
 
   if (req.method === 'GET') {
@@ -149,8 +163,20 @@ async function tratar(req: any, res: any) {
       const next: Record<string, unknown> = { ...existing };
       if (tables) next.tables = tables;
       if (markerSize !== undefined) next.markerSize = markerSize;
+      await guardarCopia(existing);
       await kvSet('mesas:config', next);
       return res.json({ ok: true });
+    }
+
+    // Restaura uma cópia anterior do layout (índice 0 = a mais recente)
+    if (action === 'restore') {
+      const i = Number(req.body?.i ?? 0);
+      const hist = ((await kvGet('mesas:config:hist')) as any[] | null) ?? [];
+      const alvo = hist[i];
+      if (!alvo?.config?.tables) return res.status(404).json({ error: 'cópia não encontrada' });
+      await guardarCopia((await kvGet('mesas:config')) ?? {});
+      await kvSet('mesas:config', alvo.config);
+      return res.json({ ok: true, restaurado: alvo.ts });
     }
 
     return res.status(400).json({ error: 'invalid action' });
