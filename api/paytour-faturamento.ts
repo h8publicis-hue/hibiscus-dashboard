@@ -169,10 +169,14 @@ async function computeRevenue(since: string, until: string): Promise<Fat> {
       await kvSet(liveKey, { map, fullTs: full ? Date.now() : saved!.fullTs }, ACC_TTL);
       const vals = Object.values(map);
       const bruto = vals.reduce((t, x) => t + x.v, 0);
+      kvSet(`ptf-lastgood:${month}`, { revenue: bruto, bruto, descontos: 0 }, ACC_TTL);
       console.log(`[fat] ${month}: ao vivo ${vals.length} pedidos aprovados (${full ? 'varredura completa' : 'incremental'}) = R$${bruto.toFixed(2)}`);
       return { revenue: bruto, bruto, descontos: 0 };
     } catch (e: any) {
-      console.warn(`[fat] ${month}: soma ao vivo falhou (${e.message}) — usando valor-base + acumulador`);
+      console.warn(`[fat] ${month}: soma ao vivo falhou (${e.message}) — tentando último valor bom`);
+      const ultimo = (await kvGet(`ptf-lastgood:${month}`)) as Fat | null;
+      if (ultimo && ultimo.revenue > 0) return ultimo;
+      console.warn(`[fat] ${month}: sem último valor bom — usando valor-base + acumulador`);
     }
   }
 
