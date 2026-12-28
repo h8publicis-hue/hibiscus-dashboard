@@ -343,6 +343,11 @@ async function tratar(req: any, res: any) {
             .map((i: any) => ({ nome: s(i?.nome, 40), cartao: s(i?.cartao, 12), pix: s(i?.pix, 12) }))
             .filter((i: any) => i.nome),
         })),
+        mercado: Array.isArray(q.mercado?.concorrentes) ? {
+          atualizadoEm: s(q.mercado.atualizadoEm, 20),
+          concorrentes: q.mercado.concorrentes.slice(0, 40)
+            .map((c: any) => ({ nome: s(c?.nome, 40), valor: s(c?.valor, 8) })).filter((c: any) => c.nome),
+        } : undefined,
         atualizadoEm: Date.now(),
       };
       await kvSet('dashboard:quadro', clean);

@@ -82,6 +82,7 @@ import { Lider }         from './pages/Lider';
 import { EscalaPublica } from './pages/EscalaPublica';
 import { TvGrade } from './pages/TvGrade';
 import { Quadro, QuadroTv } from './pages/Quadro';
+import { Mercado } from './pages/Mercado';
 import { PrevisaoTv } from './pages/Previsao';
 import { CamerasTv } from './pages/Cameras';
 import { GoalEditor } from './components/GoalEditor';
@@ -209,6 +210,7 @@ function Dashboard() {
                   <Route path="/chamadas"       element={<Chamadas />} />
                   <Route path="/refeicao/admin"   element={<RefeicaoAdmin />} />
                   <Route path="/quadro"          element={<Quadro />} />
+                  <Route path="/mercado"         element={<Mercado />} />
                   <Route path="/configuracoes"    element={<Configuracoes />} />
                   <Route path="/relatorio"        element={<Relatorio />} />
                   <Route path="/ajuda"            element={<Ajuda />} />

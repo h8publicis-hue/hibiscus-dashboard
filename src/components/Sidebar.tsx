@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Smile, Activity, Bell, UtensilsCrossed, Settings, FileText, BookOpen, Map, ChevronRight, Monitor, ClipboardList, Compass } from 'lucide-react';
+import { LayoutDashboard, Smile, Activity, Bell, UtensilsCrossed, Settings, FileText, BookOpen, Map, ChevronRight, Monitor, ClipboardList, Compass, Scale } from 'lucide-react';
 import clsx from 'clsx';
 import { useState, useEffect } from 'react';
 
@@ -30,6 +30,7 @@ export function Sidebar({ overviewAlerts, surveyAlerts }: SidebarProps) {
     { to: '/cozinha',        icon: Monitor,         label: 'Painel Cozinha', alerts: 0 },
     { to: '/refeicao/admin', icon: UtensilsCrossed, label: 'Refeitório',     alerts: 0 },
     { to: '/quadro',         icon: ClipboardList,   label: 'Quadro',         alerts: 0 },
+    { to: '/mercado',        icon: Scale,           label: 'Mercado',        alerts: 0 },
     { to: '/ajuda',          icon: BookOpen,        label: 'Treinamento',    alerts: 0 },
     { to: '/configuracoes',  icon: Settings,        label: 'Configurações',  alerts: 0 },
   ];

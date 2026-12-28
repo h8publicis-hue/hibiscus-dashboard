@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
-import { useQuadro, Quadro as QuadroT, CORES_NOTA, CorNota, NotaDia, casaDaTarifa, tarifaVigente } from '../hooks/useQuadro';
+import { useQuadro, Quadro as QuadroT, CORES_NOTA, CorNota, NotaDia, casaDaTarifa, tarifaVigente, MERCADO_PADRAO } from '../hooks/useQuadro';
 import { TARIFARIO_2026_2027 } from '../data/tarifario2027';
 import { PrevisaoEditor } from './Previsao';
 import { QuadroView, COR_NOTA_CLASSE, hojeBRT, useAutoScroll } from '../components/QuadroView';
@@ -247,6 +247,26 @@ function Quadro_() {
               </div>
             ))}
           </div>
+        </section>
+        <section className="rounded-xl border border-slate-200 p-3 space-y-3 md:col-span-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h2 className="font-semibold">Day use dos concorrentes</h2>
+            <span className="text-xs text-slate-500">Aparece na aba Mercado, comparado com a tarifa vigente do Hibiscus e do Mar e Cia.</span>
+          </div>
+          <label className="flex items-center gap-2 text-sm">Atualizado em
+            <input className={`${inp} max-w-[8rem]`} value={(q.mercado ?? MERCADO_PADRAO).atualizadoEm} maxLength={20} placeholder="jan/2027"
+              onChange={e => edit(c => { c.mercado = { ...(c.mercado ?? MERCADO_PADRAO), atualizadoEm: e.target.value }; return c; })} />
+          </label>
+          <div className="space-y-1.5">
+            {(q.mercado ?? MERCADO_PADRAO).concorrentes.map((it, i) => (
+              <div key={i} className="grid grid-cols-[1fr_6rem_auto] gap-2 items-center">
+                <input className={inp} value={it.nome} maxLength={40} placeholder="Nome da praia" onChange={e => edit(c => { const m = c.mercado ?? JSON.parse(JSON.stringify(MERCADO_PADRAO)); m.concorrentes[i].nome = e.target.value; c.mercado = m; return c; })} />
+                <input className={inp} inputMode="numeric" value={it.valor} maxLength={8} placeholder="R$" onChange={e => edit(c => { const m = c.mercado ?? JSON.parse(JSON.stringify(MERCADO_PADRAO)); m.concorrentes[i].valor = e.target.value; c.mercado = m; return c; })} />
+                <button onClick={() => edit(c => { const m = c.mercado ?? JSON.parse(JSON.stringify(MERCADO_PADRAO)); m.concorrentes.splice(i, 1); c.mercado = m; return c; })} aria-label="Remover" className="text-rose-600"><Trash2 size={14} /></button>
+              </div>
+            ))}
+          </div>
+          <button onClick={() => edit(c => { const m = c.mercado ?? JSON.parse(JSON.stringify(MERCADO_PADRAO)); m.concorrentes.push({ nome: '', valor: '' }); c.mercado = m; return c; })} className="flex items-center gap-1 text-sm text-indigo-700"><Plus size={14} /> Adicionar concorrente</button>
         </section>
       </div>
 

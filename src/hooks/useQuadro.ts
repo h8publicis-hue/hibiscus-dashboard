@@ -51,6 +51,16 @@ export function tarifasVisiveis(tarifas: GrupoTarifa[], hoje: string): GrupoTari
   }
   return out;
 }
+export interface Concorrente { nome: string; valor: string }
+export interface MercadoDados { atualizadoEm: string; concorrentes: Concorrente[] }
+export const MERCADO_PADRAO: MercadoDados = {
+  atualizadoEm: 'dez/2026',
+  concorrentes: [
+    ['Praero Barra de São Miguel', '200'], ['Praero Ipioca', '150'], ['Vivari', '120'], ['Guarda Rios', '120'],
+    ['Lontra', '120'], ['Capitão Nikolas', '100'], ['Milagres do Toque', '100'], ['Corais', '80'],
+    ['Sonhos dos Milagres', '70'], ['Sonho Verde (Reverte)', '50'], ['Anauê', '50'], ['Milagre do Porto', '50'],
+  ].map(([nome, valor]) => ({ nome, valor })),
+};
 export interface FeriadoManual { id: string; data: string; nome: string; anual: boolean }
 export interface Quadro {
   dias: Record<string, NotaDia[]>;
@@ -58,6 +68,7 @@ export interface Quadro {
   importante: Importante[];
   kpis: BlocoKpi[];
   tarifas: GrupoTarifa[];
+  mercado?: MercadoDados;
   atualizadoEm?: number;
 }
 
@@ -92,6 +103,10 @@ function normaliza(q: any): Quadro {
     importante: Array.isArray(q?.importante) ? q.importante : [],
     kpis: Array.isArray(q?.kpis) && q.kpis.length ? q.kpis : QUADRO_VAZIO.kpis,
     tarifas: Array.isArray(q?.tarifas) && q.tarifas.length && q.tarifas.every((g: any) => Array.isArray(g?.itens)) ? q.tarifas : QUADRO_VAZIO.tarifas,
+    mercado: Array.isArray(q?.mercado?.concorrentes) ? {
+      atualizadoEm: String(q.mercado.atualizadoEm ?? ''),
+      concorrentes: q.mercado.concorrentes.map((c: any) => ({ nome: String(c?.nome ?? ''), valor: String(c?.valor ?? '') })),
+    } : undefined,
     atualizadoEm: q?.atualizadoEm,
   };
 }
