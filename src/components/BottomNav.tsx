@@ -18,7 +18,7 @@ const ALL_ITEMS = [
   { to: '/cozinha',        icon: UtensilsCrossed, label: 'Cozinha',    primary: false },
   { to: '/refeicao/admin', icon: UtensilsCrossed, label: 'Refeitório', primary: false },
   { to: '/quadro',         icon: ClipboardList,   label: 'Quadro',     primary: false },
-  { to: '/mercado',        icon: Scale,           label: 'Mercado',    primary: false },
+  { to: '/players',        icon: Scale,           label: 'Players',    primary: false },
   { to: '/ajuda',          icon: BookOpen,        label: 'Treino',     primary: false },
   { to: '/configuracoes',  icon: Settings,        label: 'Config.',    primary: false },
 ];

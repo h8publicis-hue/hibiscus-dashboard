@@ -251,7 +251,7 @@ function Quadro_() {
         <section className="rounded-xl border border-slate-200 p-3 space-y-3 md:col-span-2">
           <div className="flex items-center gap-2 flex-wrap">
             <h2 className="font-semibold">Day use dos concorrentes</h2>
-            <span className="text-xs text-slate-500">Aparece na aba Mercado, comparado com a tarifa vigente do Hibiscus e do Mar e Cia.</span>
+            <span className="text-xs text-slate-500">Aparece na aba Players, comparado com a tarifa vigente do Hibiscus e do Mar e Cia.</span>
           </div>
           <label className="flex items-center gap-2 text-sm">Atualizado em
             <input className={`${inp} max-w-[8rem]`} value={(q.mercado ?? MERCADO_PADRAO).atualizadoEm} maxLength={20} placeholder="jan/2027"

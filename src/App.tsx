@@ -59,7 +59,7 @@ function ensureStaffSeed() {
 }
 import TourPlataforma from './components/TourPlataforma';
 import AjudaFlutuante from './components/AjudaFlutuante';
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import { Header, BrasiliaClock } from './components/Header';
 import { Sidebar } from './components/Sidebar';
 import { Overview } from './pages/Overview';
@@ -210,7 +210,8 @@ function Dashboard() {
                   <Route path="/chamadas"       element={<Chamadas />} />
                   <Route path="/refeicao/admin"   element={<RefeicaoAdmin />} />
                   <Route path="/quadro"          element={<Quadro />} />
-                  <Route path="/mercado"         element={<Mercado />} />
+                  <Route path="/players"         element={<Mercado />} />
+                  <Route path="/mercado"         element={<Navigate to="/players" replace />} />
                   <Route path="/configuracoes"    element={<Configuracoes />} />
                   <Route path="/relatorio"        element={<Relatorio />} />
                   <Route path="/ajuda"            element={<Ajuda />} />
