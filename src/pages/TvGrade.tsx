@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CAMERAS, CameraRecortada } from './Cameras';
-import { fetchGradeTv, fetchRevTv, ItemGrade, telaDoItem } from '../hooks/useTvGrade';
+import { fetchGradeTv, fetchRevTv, ItemGrade, TelaTv, telaDoItem } from '../hooks/useTvGrade';
 
 // Player do Modo TV: alterna as telas ativas da grade, cada uma pelo tempo configurado
 export function TvGrade({ onExit }: { onExit?: () => void }) {
@@ -32,10 +32,20 @@ export function TvGrade({ onExit }: { onExit?: () => void }) {
 
   // "Câmeras" não entra no rodízio: quando ativa, vira uma faixa fixa à direita durante todo o Modo TV
   const comCameras = !!grade?.some(g => g.id === 'cameras' && g.ativo);
-  const telas = useMemo(
-    () => (grade ?? []).filter(g => g.ativo && g.id !== 'cameras').map(g => ({ ...g, tela: telaDoItem(g)! })).filter(g => g.tela),
-    [grade],
-  );
+  // Etapas do rodízio: uma tela, ou duas lado a lado quando o item está marcado "dividir com a próxima"
+  const telas = useMemo(() => {
+    const ativas = (grade ?? []).filter(g => g.ativo && g.id !== 'cameras').map(g => ({ g, tela: telaDoItem(g)! })).filter(x => x.tela);
+    const out: { id: string; segundos: number; partes: { tela: TelaTv; pct: number }[] }[] = [];
+    for (let i = 0; i < ativas.length; i++) {
+      const { g, tela } = ativas[i];
+      const prox = ativas[i + 1];
+      if (g.junto && prox) {
+        out.push({ id: `${g.id}+${prox.g.id}`, segundos: g.segundos, partes: [{ tela, pct: g.junto }, { tela: prox.tela, pct: 100 - g.junto }] });
+        i++;
+      } else out.push({ id: g.id, segundos: g.segundos, partes: [{ tela, pct: 100 }] });
+    }
+    return out;
+  }, [grade]);
   const chave = telas.map(t => `${t.id}:${t.segundos}`).join('|');
   const atual = telas.length ? telas[pos % telas.length] : null;
 
@@ -63,8 +73,14 @@ export function TvGrade({ onExit }: { onExit?: () => void }) {
   return (
     <div className="fixed inset-0 bg-gray-900 flex">
       <div className="relative flex-1 min-w-0">
-      {atual ? <iframe key={atual.id + pos} src={atual.tela.src} title={atual.tela.nome} allow="autoplay; fullscreen" className="absolute inset-0 w-full h-full border-0" />
-        : <div className="absolute inset-0 flex items-center justify-center text-white/60 text-sm">Ative outras telas na grade para o rodízio.</div>}
+      {atual ? (
+        <div key={atual.id + pos} className="absolute inset-0 flex">
+          {atual.partes.map((p, k) => (
+            <iframe key={p.tela.id} src={p.tela.src} title={p.tela.nome} allow="autoplay; fullscreen"
+              style={{ width: `${p.pct}%` }} className={`h-full border-0 ${k > 0 ? 'border-l-2 border-gray-900' : ''}`} />
+          ))}
+        </div>
+      ) : <div className="absolute inset-0 flex items-center justify-center text-white/60 text-sm">Ative outras telas na grade para o rodízio.</div>}
       {onExit && (
         <button onClick={onExit} title="Sair do Modo TV"
           className="absolute top-2 right-2 z-20 px-2.5 py-1 rounded-lg bg-black/70 text-white text-xs opacity-0 hover:opacity-100 focus:opacity-100 transition-opacity">
