@@ -1,7 +1,16 @@
 import { useEffect, useState } from 'react';
 
 export interface TelaTv { id: string; nome: string; desc: string; src: string; }
-export interface ItemGrade { id: string; ativo: boolean; segundos: number; nome?: string; url?: string; junto?: number; com?: string; }
+export interface ItemGrade { id: string; ativo: boolean; segundos: number; nome?: string; url?: string; junto?: number; com?: string | string[]; prop?: number[]; }
+
+// Parceiros da divisão (até 2) — aceita o formato antigo (um id só)
+export const parceirosDe = (g: ItemGrade): string[] => (Array.isArray(g.com) ? g.com : g.com ? [g.com] : []).slice(0, 2);
+// Larguras (%) das telas do grupo (a própria + parceiros); se a proporção salva não serve, divide igual
+export function larguras(g: ItemGrade, n: number): number[] {
+  if (g.prop && g.prop.length === n && Math.abs(g.prop.reduce((a, b) => a + b, 0) - 100) < 2) return g.prop;
+  if (n === 2 && g.junto) return [g.junto, 100 - g.junto];
+  return Array.from({ length: n }, (_, i) => (i === 0 ? 100 - Math.floor(100 / n) * (n - 1) : Math.floor(100 / n)));
+}
 
 export const ehExterna = (g: { id: string }) => g.id.startsWith('ext-');
 

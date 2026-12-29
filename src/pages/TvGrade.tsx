@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CAMERAS, CameraRecortada } from './Cameras';
-import { fetchGradeTv, fetchRevTv, ItemGrade, TelaTv, telaDoItem } from '../hooks/useTvGrade';
+import { fetchGradeTv, fetchRevTv, ItemGrade, TelaTv, telaDoItem, parceirosDe, larguras } from '../hooks/useTvGrade';
 
 // Player do Modo TV: alterna as telas ativas da grade, cada uma pelo tempo configurado
 export function TvGrade({ onExit }: { onExit?: () => void }) {
@@ -36,20 +36,25 @@ export function TvGrade({ onExit }: { onExit?: () => void }) {
   const telas = useMemo(() => {
     const ativas = (grade ?? []).filter(g => g.ativo && g.id !== 'cameras').map(g => ({ g, tela: telaDoItem(g)! })).filter(x => x.tela);
     const out: { id: string; segundos: number; partes: { tela: TelaTv; pct: number }[] }[] = [];
-    // parceiro escolhido ("com"); sem escolha, vale a próxima tela ativa (grades antigas)
-    const parceiroDe = (i: number) => {
-      const { g } = ativas[i];
-      if (!g.junto) return -1;
-      if (g.com) return ativas.findIndex((x, k) => k !== i && x.g.id === g.com);
-      return i + 1 < ativas.length ? i + 1 : -1;
-    };
-    const dentroDePar = new Set<number>();
-    ativas.forEach((_, i) => { const j = parceiroDe(i); if (j >= 0 && !dentroDePar.has(i)) dentroDePar.add(j); });
+    // Passo 1: forma os grupos na ordem da grade; a tela escolhida como parceira só aparece dentro do grupo
+    const usada = new Set<number>();
+    const grupos = new Map<number, number[]>(); // índice da tela principal → índices dos parceiros
+    ativas.forEach(({ g }, i) => {
+      if (usada.has(i)) return;
+      const ids = parceirosDe(g);
+      let parc = ids.map(id => ativas.findIndex((x, k) => k !== i && x.g.id === id)).filter(k => k >= 0 && !usada.has(k));
+      if (!ids.length && g.junto && i + 1 < ativas.length && !usada.has(i + 1)) parc = [i + 1]; // grades antigas: a próxima
+      parc = [...new Set(parc)];
+      if (parc.length) { usada.add(i); parc.forEach(k => usada.add(k)); grupos.set(i, parc); }
+    });
+    // Passo 2: monta as etapas
     ativas.forEach(({ g, tela }, i) => {
-      if (dentroDePar.has(i)) return;
-      const j = parceiroDe(i);
-      if (j >= 0) out.push({ id: `${g.id}+${ativas[j].g.id}`, segundos: g.segundos, partes: [{ tela, pct: g.junto! }, { tela: ativas[j].tela, pct: 100 - g.junto! }] });
-      else out.push({ id: g.id, segundos: g.segundos, partes: [{ tela, pct: 100 }] });
+      const parc = grupos.get(i);
+      if (parc) {
+        const idx = [i, ...parc];
+        const w = larguras(g, idx.length);
+        out.push({ id: idx.map(k => ativas[k].g.id).join('+'), segundos: g.segundos, partes: idx.map((k, n) => ({ tela: ativas[k].tela, pct: w[n] })) });
+      } else if (!usada.has(i)) out.push({ id: g.id, segundos: g.segundos, partes: [{ tela, pct: 100 }] });
     });
     return out;
   }, [grade]);
