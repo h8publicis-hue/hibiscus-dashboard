@@ -110,6 +110,7 @@ async function paytourGet(path: string) {
   return JSON.parse(text);
 }
 
+let lastDbg: unknown = null;
 type Fat = { revenue: number; bruto: number; descontos: number };
 
 async function computeRevenue(since: string, until: string): Promise<Fat> {
@@ -152,6 +153,7 @@ async function computeRevenue(since: string, until: string): Promise<Fat> {
       for (let ini = 1; ini <= maxPages && !fim; ini += 6) {
         const lote = await Promise.all(Array.from({ length: Math.min(6, maxPages - ini + 1) }, (_, i) =>
           paytourGet(`/v2/pedidos?page=${ini + i}`)));
+        if (ini === 1) lastDbg = (lote[0] as any)?.itens?.slice(0, 6).map((o: any) => ({ id: o.id, dt: o.data_hora_pedido, st: o.status, v: o.valor })) ?? (lote[0] as any);
         for (const page of lote as any[]) {
           const itens = page?.itens ?? [];
           if (!itens.length) { fim = true; continue; }
@@ -265,6 +267,7 @@ export default async function handler(req: any, res: any) {
 
   try {
     const f     = await inflight;
+    if (req.query?.debug === '1') return res.json({ ...f, pagina1: lastDbg });
     const entry = { ...f, ts: Date.now() };
     memCache = entry;
     kvSet(key, entry, Math.floor(TOTAL_TTL / 1000));
