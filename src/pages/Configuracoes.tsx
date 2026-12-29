@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Key, Link2, LogOut, Check, X, Copy, ExternalLink, QrCode, Tags, Plus, RotateCcw, LifeBuoy, Trash2 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useSectors } from '../hooks/useSectors';
-import { telaDoItem, parceirosDe, larguras, layoutDe, LAYOUTS_PRONTOS, LinhaLay, ehExterna, useGradeTv, saveGradeTv, atualizarTvs, ItemGrade } from '../hooks/useTvGrade';
+import { telaDoItem, parceirosDe, larguras, layoutDe, LAYOUTS_PRONTOS, LAYOUTS_VERTICAIS, ehVertical, LinhaLay, ehExterna, useGradeTv, saveGradeTv, atualizarTvs, ItemGrade } from '../hooks/useTvGrade';
 
 const DEFAULT_LIDER_PASSWORD = '@Hibiscus';
 
@@ -360,7 +360,9 @@ function PreviaDivisao({ nomes, lay, zoom, onLay, onZoom }: { nomes: string[]; l
     window.addEventListener('pointermove', mover); window.addEventListener('pointerup', fim);
   };
   const n = nomes.length;
-  const prontos = LAYOUTS_PRONTOS[n] ?? [];
+  const vertical = ehVertical(lay);
+  const prontos = (vertical ? LAYOUTS_VERTICAIS : LAYOUTS_PRONTOS)[n] ?? [];
+  const trocar = (v: boolean) => { if (v !== vertical) onLay(((v ? LAYOUTS_VERTICAIS : LAYOUTS_PRONTOS)[n] ?? [])[0]?.lay ?? lay); };
   let c = 0;
   let topo = 0;
   return (
@@ -370,7 +372,7 @@ function PreviaDivisao({ nomes, lay, zoom, onLay, onZoom }: { nomes: string[]; l
           <div key={r} style={{ height: `${l.h}%` }} className={`flex w-full ${r > 0 ? 'border-t-2 border-gray-800' : ''}`}>
             {l.w.map((w, k) => {
               const nome = nomes[c++] ?? '';
-              const esc = zoom ? zoom / 100 : Math.min(1, (w / 100 * 1920) / 1600);
+              const esc = zoom ? zoom / 100 : Math.min(1, (w / 100 * 1920) / 1600, (l.h / 100 * 1080) / 900);
               return (
                 <div key={k} style={{ width: `${w}%` }} className={`relative h-full overflow-hidden bg-gray-100 dark:bg-gray-200 ${k > 0 ? 'border-l-2 border-gray-800' : ''}`}>
                   <div style={{ width: `${100 / esc}%`, height: `${100 / esc}%`, transform: `scale(${esc})`, transformOrigin: '0 0' }} className="p-[3%] grid grid-cols-3 gap-[2%] content-start opacity-60">
@@ -411,6 +413,11 @@ function PreviaDivisao({ nomes, lay, zoom, onLay, onZoom }: { nomes: string[]; l
           <input type="range" min={30} max={100} step={5} value={zoom ?? 60} disabled={!zoom} onChange={e => onZoom(Number(e.target.value))} className="w-32 accent-emerald-600 disabled:opacity-40" />
           <span className="w-9 tabular-nums">{zoom ? `${zoom}%` : 'auto'}</span>
           <button onClick={() => onZoom(zoom ? undefined : 60)} className="px-2 py-0.5 rounded border border-gray-300 dark:border-gray-600 text-[11px] font-semibold">{zoom ? 'Automático' : 'Ajustar'}</button>
+        </span>
+        <span className="flex items-center rounded border border-gray-300 dark:border-gray-600 overflow-hidden">
+          {([['Horizontal', false], ['Vertical', true]] as const).map(([nome, v]) => (
+            <button key={nome} onClick={() => trocar(v)} className={`px-2 py-0.5 text-[11px] font-semibold ${vertical === v ? 'bg-gray-900 text-white' : ''}`}>{nome}</button>
+          ))}
         </span>
         <span className="flex flex-wrap items-center gap-1">
           {prontos.map(p => <button key={p.nome} onClick={() => onLay(p.lay)} className={`px-1.5 py-0.5 rounded border text-[11px] ${JSON.stringify(p.lay) === JSON.stringify(lay) ? 'bg-gray-900 text-white border-gray-900' : 'border-gray-300 dark:border-gray-600'}`}>{p.nome}</button>)}

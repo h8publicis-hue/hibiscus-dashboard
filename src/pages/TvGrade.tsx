@@ -121,6 +121,7 @@ export function TvGrade({ onExit }: { onExit?: () => void }) {
 
 // Uma tela dentro da divisão: renderiza num tamanho "virtual" maior e reduz (como se fosse uma TV cheia)
 const LARGURA_VIRTUAL = 1600;
+const ALTURA_VIRTUAL = 900;
 function ParteTv({ tela, pct, zoom, dividida, borda }: { tela: TelaTv; pct: number; zoom?: number; dividida: boolean; borda: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [tam, setTam] = useState({ w: 0, h: 0 });
@@ -130,7 +131,7 @@ function ParteTv({ tela, pct, zoom, dividida, borda }: { tela: TelaTv; pct: numb
     ro.observe(el); setTam({ w: el.clientWidth, h: el.clientHeight });
     return () => ro.disconnect();
   }, []);
-  const escala = !dividida ? 1 : zoom ? zoom / 100 : Math.min(1, (tam.w || LARGURA_VIRTUAL) / LARGURA_VIRTUAL);
+  const escala = !dividida ? 1 : zoom ? zoom / 100 : Math.min(1, (tam.w || LARGURA_VIRTUAL) / LARGURA_VIRTUAL, (tam.h || ALTURA_VIRTUAL) / ALTURA_VIRTUAL);
   return (
     <div ref={box} style={{ width: `${pct}%` }} className={`relative h-full overflow-hidden ${borda}`}>
       <iframe src={tela.src} title={tela.nome} allow="autoplay; fullscreen" className="border-0 absolute top-0 left-0"

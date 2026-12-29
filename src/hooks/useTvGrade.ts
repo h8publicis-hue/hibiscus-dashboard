@@ -100,8 +100,8 @@ export const LAYOUTS_PRONTOS: Record<number, { nome: string; lay: LinhaLay[] }[]
     { nome: '2 + 1', lay: lin([50, 50], [100]) }, { nome: '1 + 2', lay: lin([100], [50, 50]) },
   ],
   4: [{ nome: '2×2', lay: lin([50, 50], [50, 50]) }, { nome: '1 linha', lay: lin([25, 25, 25, 25]) }, { nome: '3 + 1', lay: lin([34, 33, 33], [100]) }],
-  5: [{ nome: '3 + 2', lay: lin([34, 33, 33], [50, 50]) }, { nome: '2 + 3', lay: lin([50, 50], [34, 33, 33]) }],
-  6: [{ nome: '2×3', lay: lin([34, 33, 33], [34, 33, 33]) }, { nome: '3×2', lay: lin([50, 50], [50, 50], [50, 50]) }],
+  5: [{ nome: '3 + 2', lay: lin([34, 33, 33], [50, 50]) }, { nome: '2 + 3', lay: lin([50, 50], [34, 33, 33]) }, { nome: '1 linha', lay: lin([20, 20, 20, 20, 20]) }],
+  6: [{ nome: '2×3', lay: lin([34, 33, 33], [34, 33, 33]) }, { nome: '3×2', lay: lin([50, 50], [50, 50], [50, 50]) }, { nome: '1 linha', lay: lin([17, 17, 17, 17, 16, 16]) }],
 };
 
 const soma = (a: number[]) => a.reduce((x, y) => x + y, 0);
@@ -112,3 +112,14 @@ export function layoutDe(g: ItemGrade, n: number): LinhaLay[] {
   if (n <= 3) return [{ h: 100, w: larguras(g, n) }];
   return (LAYOUTS_PRONTOS[n] ?? LAYOUTS_PRONTOS[6])[0].lay;
 }
+
+// Layouts "vertical": telas empilhadas, uma por linha, alturas em %
+const vert = (hs: number[]) => hs.map(h => ({ h, w: [100] }));
+export const LAYOUTS_VERTICAIS: Record<number, { nome: string; lay: LinhaLay[] }[]> = {
+  2: [[70, 30], [60, 40], [50, 50], [40, 60], [30, 70]].map(h => ({ nome: h.join('/'), lay: vert(h) })),
+  3: [[34, 33, 33], [50, 25, 25], [25, 50, 25], [25, 25, 50]].map(h => ({ nome: h.join('/'), lay: vert(h) })),
+  4: [[25, 25, 25, 25], [40, 20, 20, 20]].map(h => ({ nome: h.join('/'), lay: vert(h) })),
+  5: [[20, 20, 20, 20, 20], [30, 20, 20, 15, 15]].map(h => ({ nome: h.join('/'), lay: vert(h) })),
+  6: [[17, 17, 17, 17, 16, 16]].map(h => ({ nome: h.join('/'), lay: vert(h) })),
+};
+export const ehVertical = (l: LinhaLay[]) => l.length > 1 && l.every(r => r.w.length === 1);
