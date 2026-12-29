@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
 
 export interface TelaTv { id: string; nome: string; desc: string; src: string; }
-export interface ItemGrade { id: string; ativo: boolean; segundos: number; nome?: string; url?: string; junto?: number; com?: string | string[]; prop?: number[]; zoom?: number; }
+export interface ItemGrade { id: string; ativo: boolean; segundos: number; nome?: string; url?: string; junto?: number; com?: string | string[]; prop?: number[]; zoom?: number; lay?: LinhaLay[]; }
+
+// Layout em grade: linhas (altura %) e, em cada linha, as larguras (%) das telas, na ordem em que foram escolhidas
+export interface LinhaLay { h: number; w: number[]; }
 
 // Parceiros da divisão (até 2) — aceita o formato antigo (um id só)
-export const parceirosDe = (g: ItemGrade): string[] => (Array.isArray(g.com) ? g.com : g.com ? [g.com] : []).slice(0, 2);
+export const parceirosDe = (g: ItemGrade): string[] => (Array.isArray(g.com) ? g.com : g.com ? [g.com] : []).slice(0, 5);
 // Larguras (%) das telas do grupo (a própria + parceiros); se a proporção salva não serve, divide igual
 export function larguras(g: ItemGrade, n: number): number[] {
   if (g.prop && g.prop.length === n && Math.abs(g.prop.reduce((a, b) => a + b, 0) - 100) < 2) return g.prop;
@@ -84,4 +87,28 @@ export function useGradeTv() {
   const [grade, setGrade] = useState<ItemGrade[] | null>(null);
   useEffect(() => { fetchGradeTv().then(setGrade); }, []);
   return [grade, setGrade] as const;
+}
+
+const alt = (n: number) => Array.from({ length: n }, (_, i) => (i === 0 ? 100 - Math.floor(100 / n) * (n - 1) : Math.floor(100 / n)));
+const lin = (...rows: number[][]): LinhaLay[] => rows.map((w, i) => ({ h: alt(rows.length)[i], w }));
+// Layouts prontos por quantidade de telas no grupo (o primeiro é o padrão)
+export const LAYOUTS_PRONTOS: Record<number, { nome: string; lay: LinhaLay[] }[]> = {
+  2: [[70, 30], [60, 40], [50, 50], [40, 60], [30, 70]].map(w => ({ nome: w.join('/'), lay: lin(w) })),
+  3: [
+    { nome: '34/33/33', lay: lin([34, 33, 33]) }, { nome: '50/25/25', lay: lin([50, 25, 25]) },
+    { nome: '25/50/25', lay: lin([25, 50, 25]) }, { nome: '25/25/50', lay: lin([25, 25, 50]) },
+    { nome: '2 + 1', lay: lin([50, 50], [100]) }, { nome: '1 + 2', lay: lin([100], [50, 50]) },
+  ],
+  4: [{ nome: '2×2', lay: lin([50, 50], [50, 50]) }, { nome: '1 linha', lay: lin([25, 25, 25, 25]) }, { nome: '3 + 1', lay: lin([34, 33, 33], [100]) }],
+  5: [{ nome: '3 + 2', lay: lin([34, 33, 33], [50, 50]) }, { nome: '2 + 3', lay: lin([50, 50], [34, 33, 33]) }],
+  6: [{ nome: '2×3', lay: lin([34, 33, 33], [34, 33, 33]) }, { nome: '3×2', lay: lin([50, 50], [50, 50], [50, 50]) }],
+};
+
+const soma = (a: number[]) => a.reduce((x, y) => x + y, 0);
+// Layout efetivo de um grupo com n telas: o salvo (se bater com n), senão o antigo (uma linha) ou o padrão
+export function layoutDe(g: ItemGrade, n: number): LinhaLay[] {
+  const l = g.lay;
+  if (l && l.length && Math.abs(soma(l.map(r => r.h)) - 100) < 2 && l.every(r => r.w.length && Math.abs(soma(r.w) - 100) < 2) && soma(l.map(r => r.w.length)) === n) return l;
+  if (n <= 3) return [{ h: 100, w: larguras(g, n) }];
+  return (LAYOUTS_PRONTOS[n] ?? LAYOUTS_PRONTOS[6])[0].lay;
 }

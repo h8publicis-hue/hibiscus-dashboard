@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Key, Link2, LogOut, Check, X, Copy, ExternalLink, QrCode, Tags, Plus, RotateCcw, LifeBuoy, Trash2 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { useSectors } from '../hooks/useSectors';
-import { telaDoItem, parceirosDe, larguras, ehExterna, useGradeTv, saveGradeTv, atualizarTvs, ItemGrade } from '../hooks/useTvGrade';
+import { telaDoItem, parceirosDe, larguras, layoutDe, LAYOUTS_PRONTOS, LinhaLay, ehExterna, useGradeTv, saveGradeTv, atualizarTvs, ItemGrade } from '../hooks/useTvGrade';
 
 const DEFAULT_LIDER_PASSWORD = '@Hibiscus';
 
@@ -327,47 +327,83 @@ function PedidosAjuda() {
   );
 }
 
-// Miniatura da TV para um grupo de telas: arraste as alças para mudar as larguras; o controle ajusta o zoom
-function PreviaDivisao({ nomes, pcts, zoom, onPcts, onZoom }: { nomes: string[]; pcts: number[]; zoom?: number; onPcts: (p: number[]) => void; onZoom: (z: number | undefined) => void }) {
+// Move a borda `idx` de uma lista de tamanhos (%), respeitando o mínimo de 10% em cada parte
+function moverBorda(vals: number[], idx: number, pos: number): number[] {
+  const acum = vals.reduce<number[]>((a, v) => [...a, (a[a.length - 1] ?? 0) + v], []);
+  const lo = (idx > 0 ? acum[idx - 1] : 0) + 10;
+  const hi = (idx < vals.length - 2 ? acum[idx + 1] : 100) - 10;
+  acum[idx] = Math.max(lo, Math.min(pos, hi));
+  return acum.slice(0, vals.length - 1).concat(100).map((v, k, arr) => v - (k > 0 ? arr[k - 1] : 0));
+}
+
+// Miniatura da TV para um grupo de telas (até 6, em linhas e colunas): arraste as alças para mudar larguras e alturas
+function PreviaDivisao({ nomes, lay, zoom, onLay, onZoom }: { nomes: string[]; lay: LinhaLay[]; zoom?: number; onLay: (l: LinhaLay[]) => void; onZoom: (z: number | undefined) => void }) {
   const caixa = useRef<HTMLDivElement>(null);
-  const arrastar = (alca: number) => (e: React.PointerEvent) => {
+  const alinhado = lay.every(r => r.w.length === lay[0].w.length); // colunas iguais em todas as linhas: movem juntas
+  const arrastar = (tipo: 'v' | 'h', linha: number, alca: number) => (e: React.PointerEvent) => {
     e.preventDefault();
     const el = caixa.current; if (!el) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     const mover = (ev: PointerEvent) => {
       const r = el.getBoundingClientRect();
-      const x = Math.round(((ev.clientX - r.left) / r.width) * 100 / 5) * 5;
-      const acum = pcts.reduce<number[]>((a, v) => [...a, (a[a.length - 1] ?? 0) + v], []); // bordas acumuladas
-      const lim = [...acum];
-      lim[alca] = Math.max((alca > 0 ? lim[alca - 1] : 0) + 10, Math.min(x, (alca < pcts.length - 2 ? lim[alca + 1] : 100) - 10));
-      const novo = lim.slice(0, pcts.length - 1).concat(100).map((v, k, arr) => v - (k > 0 ? arr[k - 1] : 0));
-      if (novo.join() !== pcts.join()) onPcts(novo);
+      if (tipo === 'v') {
+        const x = Math.round(((ev.clientX - r.left) / r.width) * 100 / 5) * 5;
+        const novo = lay.map((l, i) => (alinhado || i === linha ? { ...l, w: moverBorda(l.w, alca, x) } : l));
+        if (JSON.stringify(novo) !== JSON.stringify(lay)) onLay(novo);
+      } else {
+        const y = Math.round(((ev.clientY - r.top) / r.height) * 100 / 5) * 5;
+        const hs = moverBorda(lay.map(l => l.h), alca, y);
+        if (hs.join() !== lay.map(l => l.h).join()) onLay(lay.map((l, i) => ({ ...l, h: hs[i] })));
+      }
     };
     const fim = () => { window.removeEventListener('pointermove', mover); window.removeEventListener('pointerup', fim); };
     window.addEventListener('pointermove', mover); window.addEventListener('pointerup', fim);
   };
-  const PRESETS = pcts.length === 3 ? [[34, 33, 33], [50, 25, 25], [25, 50, 25], [25, 25, 50]] : [[70, 30], [60, 40], [50, 50], [40, 60], [30, 70]];
+  const n = nomes.length;
+  const prontos = LAYOUTS_PRONTOS[n] ?? [];
+  let c = 0;
+  let topo = 0;
   return (
     <div className="basis-full w-full flex flex-col gap-2 pt-1">
-      <div ref={caixa} className="relative w-full max-w-[520px] aspect-video rounded-lg border-2 border-gray-700 bg-gray-800 overflow-hidden flex select-none">
-        {nomes.map((nome, k) => {
-          const esc = zoom ? zoom / 100 : Math.min(1, (pcts[k] / 100 * 1920) / 1600);
+      <div ref={caixa} className="relative w-full max-w-[520px] aspect-video rounded-lg border-2 border-gray-700 bg-gray-800 overflow-hidden flex flex-col select-none">
+        {lay.map((l, r) => (
+          <div key={r} style={{ height: `${l.h}%` }} className={`flex w-full ${r > 0 ? 'border-t-2 border-gray-800' : ''}`}>
+            {l.w.map((w, k) => {
+              const nome = nomes[c++] ?? '';
+              const esc = zoom ? zoom / 100 : Math.min(1, (w / 100 * 1920) / 1600);
+              return (
+                <div key={k} style={{ width: `${w}%` }} className={`relative h-full overflow-hidden bg-gray-100 dark:bg-gray-200 ${k > 0 ? 'border-l-2 border-gray-800' : ''}`}>
+                  <div style={{ width: `${100 / esc}%`, height: `${100 / esc}%`, transform: `scale(${esc})`, transformOrigin: '0 0' }} className="p-[3%] grid grid-cols-3 gap-[2%] content-start opacity-60">
+                    {Array.from({ length: 9 }, (_, i) => <div key={i} className={`rounded bg-gray-400 ${i % 4 === 0 ? 'col-span-2 h-[9%] min-h-[24px]' : 'min-h-[24px]'}`} />)}
+                  </div>
+                  <span className="absolute left-1 bottom-1 right-1 text-[10px] font-semibold text-gray-800 bg-white/80 rounded px-1 truncate">{nome} · {w}%</span>
+                </div>
+              );
+            })}
+          </div>
+        ))}
+        {/* alças verticais (largura) */}
+        {lay.map((l, r) => {
+          const t = lay.slice(0, r).reduce((x, y) => x + y.h, 0);
+          return l.w.slice(0, -1).map((_, k) => (
+            <div key={`v${r}-${k}`} onPointerDown={arrastar('v', r, k)} title="Arraste para mudar a largura"
+              style={{ left: `calc(${l.w.slice(0, k + 1).reduce((x, y) => x + y, 0)}% - 7px)`, top: `${t}%`, height: `${l.h}%`, touchAction: 'none' }}
+              className="absolute w-[14px] cursor-col-resize flex items-center justify-center z-10">
+              <span className="h-8 max-h-[60%] w-1.5 rounded-full bg-emerald-500 shadow" />
+            </div>
+          ));
+        })}
+        {/* alças horizontais (altura) */}
+        {lay.slice(0, -1).map((l, r) => {
+          topo = lay.slice(0, r + 1).reduce((x, y) => x + y.h, 0);
           return (
-            <div key={k} style={{ width: `${pcts[k]}%` }} className={`relative h-full overflow-hidden bg-gray-100 dark:bg-gray-200 ${k > 0 ? 'border-l-2 border-gray-800' : ''}`}>
-              <div style={{ width: `${100 / esc}%`, height: `${100 / esc}%`, transform: `scale(${esc})`, transformOrigin: '0 0' }} className="p-[3%] grid grid-cols-3 gap-[2%] content-start opacity-60">
-                {Array.from({ length: 9 }, (_, n) => <div key={n} className={`rounded bg-gray-400 ${n % 4 === 0 ? 'col-span-2 h-[9%] min-h-[24px]' : 'min-h-[24px]'}`} />)}
-              </div>
-              <span className="absolute left-1 bottom-1 right-1 text-[10px] font-semibold text-gray-800 bg-white/80 rounded px-1 truncate">{nome} · {pcts[k]}%</span>
+            <div key={`h${r}`} onPointerDown={arrastar('h', r, r)} title="Arraste para mudar a altura"
+              style={{ top: `calc(${topo}% - 7px)`, touchAction: 'none' }}
+              className="absolute left-0 right-0 h-[14px] cursor-row-resize flex items-center justify-center z-10">
+              <span className="w-10 max-w-[30%] h-1.5 rounded-full bg-emerald-500 shadow" />
             </div>
           );
         })}
-        {pcts.slice(0, -1).map((_, a) => (
-          <div key={a} onPointerDown={arrastar(a)} title="Arraste para mudar a largura"
-            style={{ left: `calc(${pcts.slice(0, a + 1).reduce((x, y) => x + y, 0)}% - 7px)`, touchAction: 'none' }}
-            className="absolute top-0 bottom-0 w-[14px] cursor-col-resize flex items-center justify-center z-10">
-            <span className="h-10 w-1.5 rounded-full bg-emerald-500 shadow" />
-          </div>
-        ))}
       </div>
       <div className="flex flex-wrap items-center gap-3 text-xs text-gray-600 dark:text-gray-300">
         <span className="flex items-center gap-1.5">
@@ -376,8 +412,8 @@ function PreviaDivisao({ nomes, pcts, zoom, onPcts, onZoom }: { nomes: string[];
           <span className="w-9 tabular-nums">{zoom ? `${zoom}%` : 'auto'}</span>
           <button onClick={() => onZoom(zoom ? undefined : 60)} className="px-2 py-0.5 rounded border border-gray-300 dark:border-gray-600 text-[11px] font-semibold">{zoom ? 'Automático' : 'Ajustar'}</button>
         </span>
-        <span className="flex items-center gap-1">
-          {PRESETS.map(p => <button key={p.join('/')} onClick={() => onPcts(p)} className={`px-1.5 py-0.5 rounded border text-[11px] ${p.join() === pcts.join() ? 'bg-gray-900 text-white border-gray-900' : 'border-gray-300 dark:border-gray-600'}`}>{p.join('/')}</button>)}
+        <span className="flex flex-wrap items-center gap-1">
+          {prontos.map(p => <button key={p.nome} onClick={() => onLay(p.lay)} className={`px-1.5 py-0.5 rounded border text-[11px] ${JSON.stringify(p.lay) === JSON.stringify(lay) ? 'bg-gray-900 text-white border-gray-900' : 'border-gray-300 dark:border-gray-600'}`}>{p.nome}</button>)}
         </span>
       </div>
     </div>
@@ -445,7 +481,7 @@ function TvGradeEditor() {
                 const legado = !parc.length && !!g.junto;
                 const n = legado ? 2 : parc.length + 1;
                 const sel = 'rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 px-1.5 py-1 text-xs text-gray-600 dark:text-gray-300 max-w-[160px]';
-                const setParc = (lista: string[]) => mudar(i, lista.length ? (lista.length === parc.length ? { com: lista } : { com: lista, junto: 50, prop: undefined }) : { com: undefined, junto: undefined, prop: undefined });
+                const setParc = (lista: string[]) => mudar(i, lista.length ? (lista.length === parc.length ? { com: lista } : { com: lista, junto: 50, prop: undefined, lay: undefined }) : { com: undefined, junto: undefined, prop: undefined, lay: undefined });
                 return (
                   <div className="flex flex-col gap-1">
                     <select value={legado ? '' : (parc[0] ?? '-')} title="Mostra esta tela junto com outra, lado a lado" className={sel}
@@ -454,13 +490,6 @@ function TvGradeEditor() {
                       {legado && <option value="">Com a próxima ativa</option>}
                       {outras.map(o => <option key={o.id} value={o.id}>Dividir com {telaDoItem(o)!.nome}</option>)}
                     </select>
-                    {parc.length > 0 && (
-                      <select value={parc[1] ?? '-'} className={sel} title="Terceira tela (opcional)"
-                        onChange={e => setParc(e.target.value === '-' ? [parc[0]] : [parc[0], e.target.value])}>
-                        <option value="-">Sem terceira tela</option>
-                        {outras.filter(o => o.id !== parc[0]).map(o => <option key={o.id} value={o.id}>E também {telaDoItem(o)!.nome}</option>)}
-                      </select>
-                    )}
                   </div>
                 );
               })()}
@@ -476,8 +505,27 @@ function TvGradeEditor() {
                 const legado = !parc.length && !!g.junto;
                 if (!parc.length && !legado) return null;
                 const nomes = [t.nome, ...(legado ? [(() => { const k = grade.findIndex((x, ix) => ix > i && x.ativo && x.id !== 'cameras' && telaDoItem(x)); return k >= 0 ? telaDoItem(grade[k])!.nome : 'Próxima tela'; })()] : parc.map(id => { const o = grade.find(x => x.id === id); return o ? telaDoItem(o)?.nome ?? id : id; }))];
-                return <PreviaDivisao nomes={nomes} pcts={larguras(g, nomes.length)} zoom={g.zoom}
-                  onPcts={p => mudar(i, { prop: p, junto: p[0] })} onZoom={z => mudar(i, { zoom: z })} />;
+                const outras = grade.filter(o => o.id !== g.id && o.ativo && o.id !== 'cameras' && telaDoItem(o));
+                const setParc = (lista: string[]) => mudar(i, lista.length === parc.length ? { com: lista } : { com: lista, junto: 50, prop: undefined, lay: undefined });
+                const sel = 'rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 px-1.5 py-1 text-xs text-gray-600 dark:text-gray-300 max-w-[170px]';
+                return (
+                  <>
+                    {!legado && (
+                      <div className="basis-full w-full flex flex-wrap items-center gap-1.5 pt-1">
+                        <span className="text-[11px] text-gray-400">Telas juntas (até 6):</span>
+                        {[...parc, ...(parc.length < 5 ? [''] : [])].slice(1).map((id, k) => (
+                          <select key={k} value={id || '-'} className={sel} title="Outra tela do grupo"
+                            onChange={e => { const v = e.target.value; const l = [...parc]; if (v === '-') l.splice(k + 1, 1); else l[k + 1] = v; setParc(l); }}>
+                            <option value="-">{id ? 'Remover' : 'Adicionar outra tela…'}</option>
+                            {outras.filter(o => o.id === id || !parc.includes(o.id)).map(o => <option key={o.id} value={o.id}>{telaDoItem(o)!.nome}</option>)}
+                          </select>
+                        ))}
+                      </div>
+                    )}
+                    <PreviaDivisao nomes={nomes} lay={layoutDe(g, nomes.length)} zoom={g.zoom}
+                      onLay={l => mudar(i, { lay: l, ...(l.length === 1 ? { prop: l[0].w, junto: l[0].w[0] } : {}) })} onZoom={z => mudar(i, { zoom: z })} />
+                  </>
+                );
               })()}
             </div>
           );

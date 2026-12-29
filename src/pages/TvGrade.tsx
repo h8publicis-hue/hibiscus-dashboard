@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CAMERAS, CameraRecortada } from './Cameras';
-import { fetchGradeTv, fetchRevTv, ItemGrade, TelaTv, telaDoItem, parceirosDe, larguras } from '../hooks/useTvGrade';
+import { fetchGradeTv, fetchRevTv, ItemGrade, TelaTv, telaDoItem, parceirosDe, layoutDe } from '../hooks/useTvGrade';
 
 // Player do Modo TV: alterna as telas ativas da grade, cada uma pelo tempo configurado
 export function TvGrade({ onExit }: { onExit?: () => void }) {
@@ -35,7 +35,7 @@ export function TvGrade({ onExit }: { onExit?: () => void }) {
   // Etapas do rodízio: uma tela, ou duas lado a lado quando o item está marcado "dividir com a próxima"
   const telas = useMemo(() => {
     const ativas = (grade ?? []).filter(g => g.ativo && g.id !== 'cameras').map(g => ({ g, tela: telaDoItem(g)! })).filter(x => x.tela);
-    const out: { id: string; segundos: number; zoom?: number; partes: { tela: TelaTv; pct: number }[] }[] = [];
+    const out: { id: string; segundos: number; zoom?: number; linhas: { h: number; partes: { tela: TelaTv; pct: number }[] }[] }[] = [];
     // Passo 1: forma os grupos na ordem da grade; a tela escolhida como parceira só aparece dentro do grupo
     const usada = new Set<number>();
     const grupos = new Map<number, number[]>(); // índice da tela principal → índices dos parceiros
@@ -52,9 +52,10 @@ export function TvGrade({ onExit }: { onExit?: () => void }) {
       const parc = grupos.get(i);
       if (parc) {
         const idx = [i, ...parc];
-        const w = larguras(g, idx.length);
-        out.push({ id: idx.map(k => ativas[k].g.id).join('+'), segundos: g.segundos, zoom: g.zoom, partes: idx.map((k, n) => ({ tela: ativas[k].tela, pct: w[n] })) });
-      } else if (!usada.has(i)) out.push({ id: g.id, segundos: g.segundos, partes: [{ tela, pct: 100 }] });
+        let c = 0;
+        const linhas = layoutDe(g, idx.length).map(l => ({ h: l.h, partes: l.w.map(pct => ({ tela: ativas[idx[c++]].tela, pct })) }));
+        out.push({ id: idx.map(k => ativas[k].g.id).join('+'), segundos: g.segundos, zoom: g.zoom, linhas });
+      } else if (!usada.has(i)) out.push({ id: g.id, segundos: g.segundos, linhas: [{ h: 100, partes: [{ tela, pct: 100 }] }] });
     });
     return out;
   }, [grade]);
@@ -86,9 +87,14 @@ export function TvGrade({ onExit }: { onExit?: () => void }) {
     <div className="fixed inset-0 bg-gray-900 flex">
       <div className="relative flex-1 min-w-0">
       {atual ? (
-        <div key={atual.id + pos} className="absolute inset-0 flex">
-          {atual.partes.map((p, k) => (
-            <ParteTv key={p.tela.id} tela={p.tela} pct={p.pct} zoom={atual.partes.length > 1 ? atual.zoom : undefined} dividida={atual.partes.length > 1} borda={k > 0} />
+        <div key={atual.id + pos} className="absolute inset-0 flex flex-col">
+          {atual.linhas.map((l, r) => (
+            <div key={r} style={{ height: `${l.h}%` }} className="flex w-full">
+              {l.partes.map((p, k) => {
+                const dividida = atual.linhas.length > 1 || l.partes.length > 1;
+                return <ParteTv key={p.tela.id} tela={p.tela} pct={p.pct} zoom={dividida ? atual.zoom : undefined} dividida={dividida} borda={`${k > 0 ? 'border-l-2 ' : ''}${r > 0 ? 'border-t-2 ' : ''}border-gray-900`} />;
+              })}
+            </div>
           ))}
         </div>
       ) : <div className="absolute inset-0 flex items-center justify-center text-white/60 text-sm">Ative outras telas na grade para o rodízio.</div>}
@@ -115,7 +121,7 @@ export function TvGrade({ onExit }: { onExit?: () => void }) {
 
 // Uma tela dentro da divisão: renderiza num tamanho "virtual" maior e reduz (como se fosse uma TV cheia)
 const LARGURA_VIRTUAL = 1600;
-function ParteTv({ tela, pct, zoom, dividida, borda }: { tela: TelaTv; pct: number; zoom?: number; dividida: boolean; borda: boolean }) {
+function ParteTv({ tela, pct, zoom, dividida, borda }: { tela: TelaTv; pct: number; zoom?: number; dividida: boolean; borda: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [tam, setTam] = useState({ w: 0, h: 0 });
   useEffect(() => {
@@ -126,7 +132,7 @@ function ParteTv({ tela, pct, zoom, dividida, borda }: { tela: TelaTv; pct: numb
   }, []);
   const escala = !dividida ? 1 : zoom ? zoom / 100 : Math.min(1, (tam.w || LARGURA_VIRTUAL) / LARGURA_VIRTUAL);
   return (
-    <div ref={box} style={{ width: `${pct}%` }} className={`relative h-full overflow-hidden ${borda ? 'border-l-2 border-gray-900' : ''}`}>
+    <div ref={box} style={{ width: `${pct}%` }} className={`relative h-full overflow-hidden ${borda}`}>
       <iframe src={tela.src} title={tela.nome} allow="autoplay; fullscreen" className="border-0 absolute top-0 left-0"
         style={escala >= 1 || !tam.w ? { width: '100%', height: '100%' }
           : { width: tam.w / escala, height: tam.h / escala, transform: `scale(${escala})`, transformOrigin: '0 0' }} />

@@ -94,7 +94,9 @@ async function tratar(req: any, res: any) {
         // divide a tela com a próxima ativa: % da largura desta tela (20–80)
         ...(Number(g?.junto) >= 20 && Number(g?.junto) <= 80 ? { junto: Math.round(Number(g.junto)) } : {}),
         ...((Array.isArray(g?.com) ? g.com : g?.com ? [g.com] : []).length
-          ? { com: (Array.isArray(g.com) ? g.com : [g.com]).slice(0, 2).map((x: any) => String(x).slice(0, 40)) } : {}),
+          ? { com: (Array.isArray(g.com) ? g.com : [g.com]).slice(0, 5).map((x: any) => String(x).slice(0, 40)) } : {}),
+        ...(Array.isArray(g?.lay) && g.lay.length >= 1 && g.lay.length <= 3 && g.lay.every((r: any) => Number(r?.h) >= 10 && Number(r?.h) <= 100 && Array.isArray(r?.w) && r.w.length >= 1 && r.w.length <= 4 && r.w.every((n: any) => Number(n) >= 10 && Number(n) <= 100))
+          ? { lay: g.lay.map((r: any) => ({ h: Math.round(Number(r.h)), w: r.w.map((n: any) => Math.round(Number(n))) })) } : {}),
         ...(Number(g?.zoom) >= 25 && Number(g?.zoom) <= 100 ? { zoom: Math.round(Number(g.zoom)) } : {}),
         ...(Array.isArray(g?.prop) && g.prop.length >= 2 && g.prop.length <= 3 && g.prop.every((n: any) => Number(n) >= 10 && Number(n) <= 80)
           ? { prop: g.prop.map((n: any) => Math.round(Number(n))) } : {}),
