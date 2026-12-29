@@ -95,6 +95,7 @@ async function tratar(req: any, res: any) {
         ...(Number(g?.junto) >= 20 && Number(g?.junto) <= 80 ? { junto: Math.round(Number(g.junto)) } : {}),
         ...((Array.isArray(g?.com) ? g.com : g?.com ? [g.com] : []).length
           ? { com: (Array.isArray(g.com) ? g.com : [g.com]).slice(0, 2).map((x: any) => String(x).slice(0, 40)) } : {}),
+        ...(Number(g?.zoom) >= 25 && Number(g?.zoom) <= 100 ? { zoom: Math.round(Number(g.zoom)) } : {}),
         ...(Array.isArray(g?.prop) && g.prop.length >= 2 && g.prop.length <= 3 && g.prop.every((n: any) => Number(n) >= 10 && Number(n) <= 80)
           ? { prop: g.prop.map((n: any) => Math.round(Number(n))) } : {}),
         // tela externa: só https

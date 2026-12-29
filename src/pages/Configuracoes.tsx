@@ -409,6 +409,13 @@ function TvGradeEditor() {
                       </select>
                     )}
                     {(parc.length > 0 || legado) && (
+                      <select value={g.zoom ?? 0} className={sel} title="Tamanho do conteúdo dentro da divisão"
+                        onChange={e => mudar(i, { zoom: Number(e.target.value) || undefined })}>
+                        <option value={0}>Zoom automático</option>
+                        {[80, 70, 60, 50, 40, 30].map(z => <option key={z} value={z}>Zoom {z}%</option>)}
+                      </select>
+                    )}
+                    {(parc.length > 0 || legado) && (
                       <select value={larguras(g, n).join('/')} className={sel} title="Largura de cada tela, na ordem"
                         onChange={e => { const p = e.target.value.split('/').map(Number); mudar(i, { prop: p, junto: p[0] }); }}>
                         {(PRESETS[n] ?? PRESETS[2]).map(p => <option key={p.join('/')} value={p.join('/')}>{p.join('/')}</option>)}

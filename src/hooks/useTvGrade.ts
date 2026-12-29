@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 export interface TelaTv { id: string; nome: string; desc: string; src: string; }
-export interface ItemGrade { id: string; ativo: boolean; segundos: number; nome?: string; url?: string; junto?: number; com?: string | string[]; prop?: number[]; }
+export interface ItemGrade { id: string; ativo: boolean; segundos: number; nome?: string; url?: string; junto?: number; com?: string | string[]; prop?: number[]; zoom?: number; }
 
 // Parceiros da divisão (até 2) — aceita o formato antigo (um id só)
 export const parceirosDe = (g: ItemGrade): string[] => (Array.isArray(g.com) ? g.com : g.com ? [g.com] : []).slice(0, 2);
