@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { ZoomIn, ZoomOut, RotateCcw, Pencil, Save, X, Users, MapPin, Plus, Trash2, Tv } from 'lucide-react';
+import { ZoomIn, ZoomOut, RotateCcw, Pencil, Save, X, Users, MapPin, Plus, Trash2, Tv, Home } from 'lucide-react';
 import clsx from 'clsx';
 import { useBeachTables, MesaConfig, MesaEstado, MesaArea, AREAS, AREA_COLORS } from '../hooks/useBeachTables';
 import { useOccupancy } from '../hooks/useOccupancy';
@@ -603,6 +603,18 @@ export function MapaOcupacao({ readOnly = false }: { readOnly?: boolean }) {
 
       {/* ── Sidebar esquerda ── */}
       <div className="w-60 shrink-0 flex flex-col gap-2 p-3 overflow-y-auto">
+
+        {/* Início: logo e botão levam para a home (só para quem está logado) */}
+        {!readOnly && (
+          <div className="bg-gray-800 rounded-2xl p-3 flex flex-col gap-2">
+            <a href="/" title="Ir para o início" className="flex items-center justify-center rounded-lg bg-white px-2 py-1.5">
+              <img src="/logo.png" alt="Hibiscus Beach Club" className="h-8 w-auto object-contain" />
+            </a>
+            <a href="/" className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-white/10 text-white text-xs font-medium hover:bg-white/20 transition-colors">
+              <Home size={12} /> Início
+            </a>
+          </div>
+        )}
 
         {/* Bloco Clube */}
         <div className="bg-gray-800 rounded-2xl p-3 flex flex-col gap-2.5">
