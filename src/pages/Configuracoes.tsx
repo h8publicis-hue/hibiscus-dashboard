@@ -327,6 +327,63 @@ function PedidosAjuda() {
   );
 }
 
+// Miniatura da TV para um grupo de telas: arraste as alças para mudar as larguras; o controle ajusta o zoom
+function PreviaDivisao({ nomes, pcts, zoom, onPcts, onZoom }: { nomes: string[]; pcts: number[]; zoom?: number; onPcts: (p: number[]) => void; onZoom: (z: number | undefined) => void }) {
+  const caixa = useRef<HTMLDivElement>(null);
+  const arrastar = (alca: number) => (e: React.PointerEvent) => {
+    e.preventDefault();
+    const el = caixa.current; if (!el) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    const mover = (ev: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      const x = Math.round(((ev.clientX - r.left) / r.width) * 100 / 5) * 5;
+      const acum = pcts.reduce<number[]>((a, v) => [...a, (a[a.length - 1] ?? 0) + v], []); // bordas acumuladas
+      const lim = [...acum];
+      lim[alca] = Math.max((alca > 0 ? lim[alca - 1] : 0) + 10, Math.min(x, (alca < pcts.length - 2 ? lim[alca + 1] : 100) - 10));
+      const novo = lim.slice(0, pcts.length - 1).concat(100).map((v, k, arr) => v - (k > 0 ? arr[k - 1] : 0));
+      if (novo.join() !== pcts.join()) onPcts(novo);
+    };
+    const fim = () => { window.removeEventListener('pointermove', mover); window.removeEventListener('pointerup', fim); };
+    window.addEventListener('pointermove', mover); window.addEventListener('pointerup', fim);
+  };
+  const PRESETS = pcts.length === 3 ? [[34, 33, 33], [50, 25, 25], [25, 50, 25], [25, 25, 50]] : [[70, 30], [60, 40], [50, 50], [40, 60], [30, 70]];
+  return (
+    <div className="basis-full w-full flex flex-col gap-2 pt-1">
+      <div ref={caixa} className="relative w-full max-w-[520px] aspect-video rounded-lg border-2 border-gray-700 bg-gray-800 overflow-hidden flex select-none">
+        {nomes.map((nome, k) => {
+          const esc = zoom ? zoom / 100 : Math.min(1, (pcts[k] / 100 * 1920) / 1600);
+          return (
+            <div key={k} style={{ width: `${pcts[k]}%` }} className={`relative h-full overflow-hidden bg-gray-100 dark:bg-gray-200 ${k > 0 ? 'border-l-2 border-gray-800' : ''}`}>
+              <div style={{ width: `${100 / esc}%`, height: `${100 / esc}%`, transform: `scale(${esc})`, transformOrigin: '0 0' }} className="p-[3%] grid grid-cols-3 gap-[2%] content-start opacity-60">
+                {Array.from({ length: 9 }, (_, n) => <div key={n} className={`rounded bg-gray-400 ${n % 4 === 0 ? 'col-span-2 h-[9%] min-h-[24px]' : 'min-h-[24px]'}`} />)}
+              </div>
+              <span className="absolute left-1 bottom-1 right-1 text-[10px] font-semibold text-gray-800 bg-white/80 rounded px-1 truncate">{nome} · {pcts[k]}%</span>
+            </div>
+          );
+        })}
+        {pcts.slice(0, -1).map((_, a) => (
+          <div key={a} onPointerDown={arrastar(a)} title="Arraste para mudar a largura"
+            style={{ left: `calc(${pcts.slice(0, a + 1).reduce((x, y) => x + y, 0)}% - 7px)`, touchAction: 'none' }}
+            className="absolute top-0 bottom-0 w-[14px] cursor-col-resize flex items-center justify-center z-10">
+            <span className="h-10 w-1.5 rounded-full bg-emerald-500 shadow" />
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-3 text-xs text-gray-600 dark:text-gray-300">
+        <span className="flex items-center gap-1.5">
+          Zoom
+          <input type="range" min={30} max={100} step={5} value={zoom ?? 60} disabled={!zoom} onChange={e => onZoom(Number(e.target.value))} className="w-32 accent-emerald-600 disabled:opacity-40" />
+          <span className="w-9 tabular-nums">{zoom ? `${zoom}%` : 'auto'}</span>
+          <button onClick={() => onZoom(zoom ? undefined : 60)} className="px-2 py-0.5 rounded border border-gray-300 dark:border-gray-600 text-[11px] font-semibold">{zoom ? 'Automático' : 'Ajustar'}</button>
+        </span>
+        <span className="flex items-center gap-1">
+          {PRESETS.map(p => <button key={p.join('/')} onClick={() => onPcts(p)} className={`px-1.5 py-0.5 rounded border text-[11px] ${p.join() === pcts.join() ? 'bg-gray-900 text-white border-gray-900' : 'border-gray-300 dark:border-gray-600'}`}>{p.join('/')}</button>)}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function TvGradeEditor() {
   const [grade, setGrade] = useGradeTv();
   const [msg, setMsg] = useState('');
@@ -370,7 +427,7 @@ function TvGradeEditor() {
         {grade.map((g, i) => {
           const t = telaDoItem(g); if (!t) return null;
           return (
-            <div key={g.id} className={`flex items-center gap-3 rounded-xl border px-3 py-2 ${g.ativo ? 'border-brand-300 bg-brand-50/40 dark:bg-gray-700/40' : 'border-gray-200 dark:border-gray-700'}`}>
+            <div key={g.id} className={`flex flex-wrap items-center gap-3 rounded-xl border px-3 py-2 ${g.ativo ? 'border-brand-300 bg-brand-50/40 dark:bg-gray-700/40' : 'border-gray-200 dark:border-gray-700'}`}>
               <input type="checkbox" checked={g.ativo} onChange={e => mudar(i, { ativo: e.target.checked })} className="w-4 h-4 accent-emerald-600" />
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold text-gray-800 dark:text-white leading-tight">{t.nome}</p>
@@ -387,10 +444,6 @@ function TvGradeEditor() {
                 const outras = grade.filter(o => o.id !== g.id && o.ativo && o.id !== 'cameras' && telaDoItem(o));
                 const legado = !parc.length && !!g.junto;
                 const n = legado ? 2 : parc.length + 1;
-                const PRESETS: Record<number, number[][]> = {
-                  2: [[70, 30], [60, 40], [50, 50], [40, 60], [30, 70]],
-                  3: [[34, 33, 33], [50, 25, 25], [25, 50, 25], [25, 25, 50], [40, 30, 30]],
-                };
                 const sel = 'rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 px-1.5 py-1 text-xs text-gray-600 dark:text-gray-300 max-w-[160px]';
                 const setParc = (lista: string[]) => mudar(i, lista.length ? (lista.length === parc.length ? { com: lista } : { com: lista, junto: 50, prop: undefined }) : { com: undefined, junto: undefined, prop: undefined });
                 return (
@@ -408,19 +461,6 @@ function TvGradeEditor() {
                         {outras.filter(o => o.id !== parc[0]).map(o => <option key={o.id} value={o.id}>E também {telaDoItem(o)!.nome}</option>)}
                       </select>
                     )}
-                    {(parc.length > 0 || legado) && (
-                      <select value={g.zoom ?? 0} className={sel} title="Tamanho do conteúdo dentro da divisão"
-                        onChange={e => mudar(i, { zoom: Number(e.target.value) || undefined })}>
-                        <option value={0}>Zoom automático</option>
-                        {[80, 70, 60, 50, 40, 30].map(z => <option key={z} value={z}>Zoom {z}%</option>)}
-                      </select>
-                    )}
-                    {(parc.length > 0 || legado) && (
-                      <select value={larguras(g, n).join('/')} className={sel} title="Largura de cada tela, na ordem"
-                        onChange={e => { const p = e.target.value.split('/').map(Number); mudar(i, { prop: p, junto: p[0] }); }}>
-                        {(PRESETS[n] ?? PRESETS[2]).map(p => <option key={p.join('/')} value={p.join('/')}>{p.join('/')}</option>)}
-                      </select>
-                    )}
                   </div>
                 );
               })()}
@@ -431,6 +471,14 @@ function TvGradeEditor() {
                 <button onClick={() => mover(i, -1)} disabled={i === 0} className="text-gray-400 hover:text-gray-700 disabled:opacity-20 text-xs leading-none">▲</button>
                 <button onClick={() => mover(i, 1)} disabled={i === grade.length - 1} className="text-gray-400 hover:text-gray-700 disabled:opacity-20 text-xs leading-none">▼</button>
               </div>
+              {g.ativo && g.id !== 'cameras' && (() => {
+                const parc = parceirosDe(g);
+                const legado = !parc.length && !!g.junto;
+                if (!parc.length && !legado) return null;
+                const nomes = [t.nome, ...(legado ? [(() => { const k = grade.findIndex((x, ix) => ix > i && x.ativo && x.id !== 'cameras' && telaDoItem(x)); return k >= 0 ? telaDoItem(grade[k])!.nome : 'Próxima tela'; })()] : parc.map(id => { const o = grade.find(x => x.id === id); return o ? telaDoItem(o)?.nome ?? id : id; }))];
+                return <PreviaDivisao nomes={nomes} pcts={larguras(g, nomes.length)} zoom={g.zoom}
+                  onPcts={p => mudar(i, { prop: p, junto: p[0] })} onZoom={z => mudar(i, { zoom: z })} />;
+              })()}
             </div>
           );
         })}
