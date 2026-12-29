@@ -36,14 +36,21 @@ export function TvGrade({ onExit }: { onExit?: () => void }) {
   const telas = useMemo(() => {
     const ativas = (grade ?? []).filter(g => g.ativo && g.id !== 'cameras').map(g => ({ g, tela: telaDoItem(g)! })).filter(x => x.tela);
     const out: { id: string; segundos: number; partes: { tela: TelaTv; pct: number }[] }[] = [];
-    for (let i = 0; i < ativas.length; i++) {
-      const { g, tela } = ativas[i];
-      const prox = ativas[i + 1];
-      if (g.junto && prox) {
-        out.push({ id: `${g.id}+${prox.g.id}`, segundos: g.segundos, partes: [{ tela, pct: g.junto }, { tela: prox.tela, pct: 100 - g.junto }] });
-        i++;
-      } else out.push({ id: g.id, segundos: g.segundos, partes: [{ tela, pct: 100 }] });
-    }
+    // parceiro escolhido ("com"); sem escolha, vale a próxima tela ativa (grades antigas)
+    const parceiroDe = (i: number) => {
+      const { g } = ativas[i];
+      if (!g.junto) return -1;
+      if (g.com) return ativas.findIndex((x, k) => k !== i && x.g.id === g.com);
+      return i + 1 < ativas.length ? i + 1 : -1;
+    };
+    const dentroDePar = new Set<number>();
+    ativas.forEach((_, i) => { const j = parceiroDe(i); if (j >= 0 && !dentroDePar.has(i)) dentroDePar.add(j); });
+    ativas.forEach(({ g, tela }, i) => {
+      if (dentroDePar.has(i)) return;
+      const j = parceiroDe(i);
+      if (j >= 0) out.push({ id: `${g.id}+${ativas[j].g.id}`, segundos: g.segundos, partes: [{ tela, pct: g.junto! }, { tela: ativas[j].tela, pct: 100 - g.junto! }] });
+      else out.push({ id: g.id, segundos: g.segundos, partes: [{ tela, pct: 100 }] });
+    });
     return out;
   }, [grade]);
   const chave = telas.map(t => `${t.id}:${t.segundos}`).join('|');

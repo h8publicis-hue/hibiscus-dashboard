@@ -93,6 +93,7 @@ async function tratar(req: any, res: any) {
         segundos: Math.min(600, Math.max(5, Math.round(Number(g?.segundos) || 30))),
         // divide a tela com a próxima ativa: % da largura desta tela (20–80)
         ...(Number(g?.junto) >= 20 && Number(g?.junto) <= 80 ? { junto: Math.round(Number(g.junto)) } : {}),
+        ...(g?.com ? { com: String(g.com).slice(0, 40) } : {}),
         // tela externa: só https
         ...(String(g?.id ?? '').startsWith('ext-') && /^https:\/\//i.test(String(g?.url ?? ''))
           ? { nome: String(g?.nome ?? 'Link externo').slice(0, 60), url: String(g.url).slice(0, 600) } : {}),

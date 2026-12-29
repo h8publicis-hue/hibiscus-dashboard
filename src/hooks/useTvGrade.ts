@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 export interface TelaTv { id: string; nome: string; desc: string; src: string; }
-export interface ItemGrade { id: string; ativo: boolean; segundos: number; nome?: string; url?: string; junto?: number; }
+export interface ItemGrade { id: string; ativo: boolean; segundos: number; nome?: string; url?: string; junto?: number; com?: string; }
 
 export const ehExterna = (g: { id: string }) => g.id.startsWith('ext-');
 

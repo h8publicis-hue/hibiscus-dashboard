@@ -360,7 +360,7 @@ function TvGradeEditor() {
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-xs text-gray-400">Escolha as telas, a ordem e quantos segundos cada uma fica visível. "Dividir" mostra a tela ao lado da próxima ativa (a porcentagem é a largura desta tela). Abra a grade na TV pelo link abaixo.</p>
+      <p className="text-xs text-gray-400">Escolha as telas, a ordem e quantos segundos cada uma fica visível. "Dividir com" mostra duas telas lado a lado (a proporção é a largura desta tela); a tela escolhida só aparece dentro da divisão. Abra a grade na TV pelo link abaixo.</p>
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 dark:border-gray-700 px-3 py-2">
         <code className="font-mono text-xs text-gray-700 dark:text-gray-200 flex-1 min-w-0 truncate">{link}</code>
         <button onClick={copiar} className="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 text-xs font-semibold text-gray-700 dark:text-gray-200">{copiado ? 'Copiado' : 'Copiar'}</button>
@@ -383,16 +383,23 @@ function TvGradeEditor() {
                 s
               </label>
               {g.ativo && g.id !== 'cameras' && (
-                <select value={g.junto ?? 0} onChange={e => mudar(i, { junto: Number(e.target.value) || undefined })}
-                  title="Mostra esta tela junto com a próxima ativa, lado a lado"
-                  className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 px-1.5 py-1 text-xs text-gray-600 dark:text-gray-300">
-                  <option value={0}>Sozinha</option>
-                  <option value={50}>Dividir 50/50</option>
-                  <option value={60}>Dividir 60/40</option>
-                  <option value={70}>Dividir 70/30</option>
-                  <option value={40}>Dividir 40/60</option>
-                  <option value={30}>Dividir 30/70</option>
-                </select>
+                <div className="flex flex-col gap-1">
+                  <select value={g.junto ? (g.com ?? '') : '-'} title="Mostra esta tela junto com outra, lado a lado"
+                    onChange={e => { const v = e.target.value; mudar(i, v === '-' ? { junto: undefined, com: undefined } : { com: v || undefined, junto: g.junto ?? 50 }); }}
+                    className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 px-1.5 py-1 text-xs text-gray-600 dark:text-gray-300 max-w-[150px]">
+                    <option value="-">Sozinha</option>
+                    {g.junto && !g.com && <option value="">Com a próxima ativa</option>}
+                    {grade.filter(o => o.id !== g.id && o.ativo && o.id !== 'cameras' && telaDoItem(o)).map(o => (
+                      <option key={o.id} value={o.id}>Dividir com {telaDoItem(o)!.nome}</option>
+                    ))}
+                  </select>
+                  {!!g.junto && (
+                    <select value={g.junto} onChange={e => mudar(i, { junto: Number(e.target.value) })} title="Largura desta tela"
+                      className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 px-1.5 py-1 text-xs text-gray-600 dark:text-gray-300">
+                      {[70, 60, 50, 40, 30].map(n => <option key={n} value={n}>{n}/{100 - n}</option>)}
+                    </select>
+                  )}
+                </div>
               )}
               {ehExterna(g) && (
                 <button onClick={() => { setMsg(''); setGrade(grade.filter((_, k) => k !== i)); }} title="Remover link" className="text-xs text-red-500 hover:text-red-700">Remover</button>
