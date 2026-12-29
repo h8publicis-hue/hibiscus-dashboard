@@ -386,7 +386,7 @@ function TvGradeEditor() {
                 const parc = parceirosDe(g);
                 const outras = grade.filter(o => o.id !== g.id && o.ativo && o.id !== 'cameras' && telaDoItem(o));
                 const legado = !parc.length && !!g.junto;
-                const n = parc.length + 1;
+                const n = legado ? 2 : parc.length + 1;
                 const PRESETS: Record<number, number[][]> = {
                   2: [[70, 30], [60, 40], [50, 50], [40, 60], [30, 70]],
                   3: [[34, 33, 33], [50, 25, 25], [25, 50, 25], [25, 25, 50], [40, 30, 30]],
@@ -411,7 +411,7 @@ function TvGradeEditor() {
                     {(parc.length > 0 || legado) && (
                       <select value={larguras(g, n).join('/')} className={sel} title="Largura de cada tela, na ordem"
                         onChange={e => { const p = e.target.value.split('/').map(Number); mudar(i, { prop: p, junto: p[0] }); }}>
-                        {PRESETS[n].map(p => <option key={p.join('/')} value={p.join('/')}>{p.join('/')}</option>)}
+                        {(PRESETS[n] ?? PRESETS[2]).map(p => <option key={p.join('/')} value={p.join('/')}>{p.join('/')}</option>)}
                       </select>
                     )}
                   </div>
