@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Key, Link2, LogOut, Check, X, Copy, ExternalLink, QrCode, Tags, Plus, RotateCcw, LifeBuoy, Trash2 } from 'lucide-react';
 import QRCode from 'qrcode';
+import { useCameras, saveCameras, CameraCfg } from './Cameras';
 import { useSectors } from '../hooks/useSectors';
 import { telaDoItem, parceirosDe, larguras, layoutDe, LAYOUTS_PRONTOS, LAYOUTS_VERTICAIS, ehVertical, LinhaLay, ehExterna, useGradeTv, saveGradeTv, atualizarTvs, ItemGrade } from '../hooks/useTvGrade';
 
@@ -427,6 +428,38 @@ function PreviaDivisao({ nomes, lay, zoom, onLay, onZoom }: { nomes: string[]; l
   );
 }
 
+function CamerasEditor() {
+  const salvas = useCameras();
+  const [lista, setLista] = useState<CameraCfg[] | null>(null);
+  const [msg, setMsg] = useState('');
+  useEffect(() => { if (salvas && !lista) setLista(Array.from({ length: 4 }, (_, i) => salvas[i] ?? { nome: `Câmera ${i + 1}`, url: '' })); }, [salvas, lista]);
+  if (!lista) return <p className="text-xs text-gray-400">Carregando…</p>;
+  const mudar = (i: number, p: Partial<CameraCfg>) => { setMsg(''); setLista(lista.map((c, k) => k === i ? { ...c, ...p } : c)); };
+  const salvar = async () => {
+    if (lista.some(c => c.url.trim() && !/^https:\/\/\S+$/i.test(c.url.trim()))) { setMsg('Os links precisam começar com https://'); return; }
+    setMsg((await saveCameras(lista.map(c => ({ ...c, nome: c.nome.trim(), url: c.url.trim() })))) ? 'Salvo. As TVs recarregam em até 30 s.' : 'Erro ao salvar');
+  };
+  const campo = 'rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 px-2 py-1 text-sm';
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-xs text-gray-400">Cole o link de visualização do UniFi Protect (monitor.ui.com/...) e a data de validade que aparece nele. Quando faltar menos de 48 h, a TV mostra um aviso na câmera. Deixe o link vazio para a vaga ficar livre. Para a faixa aparecer na TV, ative "Câmeras" na grade abaixo.</p>
+      {lista.map((c, i) => (
+        <div key={i} className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 dark:border-gray-700 px-3 py-2">
+          <input value={c.nome} onChange={e => mudar(i, { nome: e.target.value })} placeholder="Nome" className={`${campo} w-36`} />
+          <input value={c.url} onChange={e => mudar(i, { url: e.target.value })} placeholder="https://monitor.ui.com/..." className={`${campo} flex-1 min-w-[200px] font-mono`} />
+          <label className="flex items-center gap-1 text-xs text-gray-500">Validade
+            <input type="datetime-local" value={(c.expira ?? '').slice(0, 16)} onChange={e => mudar(i, { expira: e.target.value })} className={campo} />
+          </label>
+        </div>
+      ))}
+      <div className="flex items-center gap-3">
+        <button onClick={salvar} className="px-4 py-2 rounded-xl bg-gray-900 text-white text-sm font-semibold">Salvar câmeras</button>
+        {msg && <span className="text-xs text-gray-500">{msg}</span>}
+      </div>
+    </div>
+  );
+}
+
 function TvGradeEditor() {
   const [grade, setGrade] = useGradeTv();
   const [msg, setMsg] = useState('');
@@ -585,6 +618,10 @@ export function Configuracoes() {
             <QrInline path="/lider" label="App do Líder" />
           </div>
         </div>
+      </SectionCard>
+
+      <SectionCard title="Câmeras — links do UniFi" icon={<Link2 size={16} />}>
+        <CamerasEditor />
       </SectionCard>
 
       <SectionCard title="Modo TV — Grade de Telas" icon={<Link2 size={16} />}>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CAMERAS, CameraRecortada } from './Cameras';
+import { useCameras, CameraRecortada } from './Cameras';
 import { fetchGradeTv, fetchRevTv, ItemGrade, TelaTv, telaDoItem, parceirosDe, layoutDe } from '../hooks/useTvGrade';
 
 // Player do Modo TV: alterna as telas ativas da grade, cada uma pelo tempo configurado
@@ -31,6 +31,7 @@ export function TvGrade({ onExit }: { onExit?: () => void }) {
   }, [onExit]);
 
   // "Câmeras" não entra no rodízio: quando ativa, vira uma faixa fixa à direita durante todo o Modo TV
+  const CAMERAS = useCameras() ?? [];
   const comCameras = !!grade?.some(g => g.id === 'cameras' && g.ativo);
   // Etapas do rodízio: uma tela, ou duas lado a lado quando o item está marcado "dividir com a próxima"
   const telas = useMemo(() => {
@@ -112,7 +113,7 @@ export function TvGrade({ onExit }: { onExit?: () => void }) {
       </div>
       {comCameras && (
         <div className="w-[23vw] shrink-0 bg-white flex flex-col justify-center gap-2 p-2">
-          {CAMERAS.map(c => <CameraRecortada key={c.url} url={c.url} nome={c.nome} expira={c.expira} interativa className="w-full" />)}
+          {CAMERAS.map(c => <CameraRecortada key={c.nome + c.url} url={c.url} nome={c.nome} expira={c.expira} interativa className="w-full" />)}
         </div>
       )}
     </div>

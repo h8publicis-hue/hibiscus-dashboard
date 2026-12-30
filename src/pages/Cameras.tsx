@@ -2,13 +2,34 @@ import { useEffect, useRef, useState } from 'react';
 
 // Monitoramento: duas câmeras estratégicas (links de visualização do UniFi Protect)
 // `expira`: validade do link de compartilhamento (aparece no rodapé da página do UniFi), se houver. Ao trocar o link, atualize aqui.
-export const CAMERAS: { nome: string; url: string; expira?: string }[] = [
+// Links padrão (usados enquanto nada foi salvo em Configurações → Câmeras)
+export const CAMERAS_PADRAO: { nome: string; url: string; expira?: string }[] = [
   { nome: 'Portaria', url: 'https://monitor.ui.com/57dd29c3-4f1f-4893-a8a6-bff50cdbcca2' },
   { nome: 'Recepção Beach', url: 'https://monitor.ui.com/a9b77b71-8dbc-41e4-8c67-ed9b37ef3cab' },
   // Vagas livres: para usar, preencha o nome e o link de compartilhamento do UniFi
   { nome: 'Câmera 3', url: '' },
   { nome: 'Câmera 4', url: '' },
 ];
+
+export type CameraCfg = { nome: string; url: string; expira?: string };
+
+// Câmeras salvas em Configurações; sem nada salvo, usa as padrão. `null` = ainda carregando
+export function useCameras(): CameraCfg[] | null {
+  const [lista, setLista] = useState<CameraCfg[] | null>(null);
+  useEffect(() => {
+    fetch('/api/goals?type=cameras', { cache: 'no-store' }).then(r => r.json())
+      .then(d => setLista(Array.isArray(d.cameras) && d.cameras.length ? d.cameras : CAMERAS_PADRAO))
+      .catch(() => setLista(CAMERAS_PADRAO));
+  }, []);
+  return lista;
+}
+
+export async function saveCameras(cameras: CameraCfg[]): Promise<boolean> {
+  try {
+    const r = await fetch('/api/goals', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'cameras', cameras }) });
+    return r.ok;
+  } catch { return false; }
+}
 
 // Aviso de validade do link: vencido ou vencendo em menos de 48 h
 function avisoValidade(expira?: string): string | null {
@@ -67,9 +88,11 @@ export function CameraRecortada({ url, nome, expira, interativa = false, classNa
 }
 
 export function CamerasTv() {
+  const CAMERAS = useCameras();
+  if (!CAMERAS) return <div className="h-screen w-screen bg-white" />;
   return (
     <div className="h-screen w-screen bg-white grid grid-cols-1 md:grid-cols-2 gap-1 p-1 content-center">
-      {CAMERAS.map(c => <CameraRecortada key={c.url} url={c.url} nome={c.nome} expira={c.expira} interativa className="w-full" />)}
+      {CAMERAS.map(c => <CameraRecortada key={c.nome + c.url} url={c.url} nome={c.nome} expira={c.expira} interativa className="w-full" />)}
     </div>
   );
 }

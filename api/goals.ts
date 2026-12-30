@@ -110,6 +110,26 @@ async function tratar(req: any, res: any) {
     }
   }
 
+  // ── Câmeras do Modo TV (links de visualização do UniFi, com validade) ─────────
+  if (type === 'cameras') {
+    if (req.method === 'GET') return res.json({ cameras: (await kg('dashboard:cameras')) ?? null });
+    if (req.method === 'POST') {
+      const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body ?? {};
+      const cameras = (Array.isArray(body.cameras) ? body.cameras : []).slice(0, 4).map((c: any) => {
+        const url = String(c?.url ?? '').trim();
+        const expira = String(c?.expira ?? '').trim();
+        return {
+          nome: String(c?.nome ?? '').slice(0, 40),
+          url: /^https:\/\/\S+$/i.test(url) ? url.slice(0, 600) : '',
+          ...(expira && !isNaN(new Date(expira).getTime()) ? { expira: expira.slice(0, 40) } : {}),
+        };
+      });
+      await kvSet('dashboard:cameras', cameras);
+      await kvSet('dashboard:tvrev', Date.now()); // TVs recarregam com os links novos
+      return res.json({ ok: true });
+    }
+  }
+
   // ── Revisão do NPS (correções humanas de classificação) ──────────────────────
   if (type === 'npsfix') {
     if (req.method === 'GET') {
