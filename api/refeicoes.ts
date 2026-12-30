@@ -26,26 +26,33 @@ function nowBRT(): string {
   return new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Recife' });
 }
 
+// Falha do banco NUNCA vira "não encontrado": lança erro (a API responde 500 e o leitor mostra "instabilidade").
+// Chave inexistente continua devolvendo null. Uma nova tentativa cobre falhas momentâneas.
 async function kvGet(key: string): Promise<any> {
-  if (!KV_URL || !KV_TOKEN) return null;
-  try {
-    const r = await fetch(`${KV_URL}/get/${encodeURIComponent(key)}`, { headers: { Authorization: `Bearer ${KV_TOKEN}` } });
-    const j = await r.json() as any;
-    const raw = j?.result;
-    if (!raw) return null;
-    return typeof raw === 'string' ? JSON.parse(raw) : raw;
-  } catch { return null; }
+  if (!KV_URL || !KV_TOKEN) throw new Error('KV não configurado');
+  let ultimo: unknown;
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await fetch(`${KV_URL}/get/${encodeURIComponent(key)}`, { headers: { Authorization: `Bearer ${KV_TOKEN}` } });
+      const j = await r.json() as any;
+      if (!r.ok || j?.error) throw new Error(`KV get ${r.status}: ${j?.error ?? ''}`);
+      const raw = j?.result;
+      if (!raw) return null;
+      return typeof raw === 'string' ? JSON.parse(raw) : raw;
+    } catch (e) { ultimo = e; }
+  }
+  throw ultimo;
 }
 
+// Gravação que falha não pode parecer sucesso (senão a refeição "registrada" some)
 async function kvSet(key: string, value: unknown): Promise<void> {
-  if (!KV_URL || !KV_TOKEN) return;
-  try {
-    await fetch(`${KV_URL}/set/${encodeURIComponent(key)}`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${KV_TOKEN}`, 'Content-Type': 'text/plain' },
-      body: JSON.stringify(value),
-    });
-  } catch { /* ignore */ }
+  if (!KV_URL || !KV_TOKEN) throw new Error('KV não configurado');
+  const r = await fetch(`${KV_URL}/set/${encodeURIComponent(key)}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${KV_TOKEN}`, 'Content-Type': 'text/plain' },
+    body: JSON.stringify(value),
+  });
+  if (!r.ok) throw new Error(`KV set ${r.status}`);
 }
 
 async function getPessoas(): Promise<any[]> {

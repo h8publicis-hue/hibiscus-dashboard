@@ -37,7 +37,8 @@ type FeedbackState =
   | { kind: 'sucesso';       pessoa: Pessoa; hora: string }
   | { kind: 'duplicada';     nome: string;  horaAnterior: string; tipo: string }
   | { kind: 'nao_permitida'; nome: string;  permitidas: string[] }
-  | { kind: 'invalido' };
+  | { kind: 'invalido' }
+  | { kind: 'instabilidade' };
 
 export function Refeicao() {
   const [tipo, setTipo]       = useState<TipoRefeicao>(() => detectarJanelaAtual() ?? 'almoco');
@@ -100,6 +101,7 @@ export function Refeicao() {
   const processarQR = async (qr: string, tipoRefeicao: TipoRefeicao) => {
     try {
       const lookupRes = await fetch(`/api/refeicoes?action=lookup&qr=${encodeURIComponent(qr)}`);
+      if (!lookupRes.ok) throw new Error('instabilidade');
       const lookup    = await lookupRes.json();
 
       if (!lookup.found || !lookup.pessoa?.ativo) {
@@ -121,6 +123,7 @@ export function Refeicao() {
           origemRegistro: 'QRCode',
         }),
       });
+      if (!regRes.ok) throw new Error('instabilidade');
       const reg = await regRes.json();
 
       if (reg.status === 'nao_permitida') {
@@ -129,12 +132,15 @@ export function Refeicao() {
       } else if (reg.status === 'duplicada') {
         const tipoLabel = TIPOS.find(t => t.key === tipoRefeicao)?.label ?? tipoRefeicao;
         setFb({ kind: 'duplicada', nome: pessoa.nome, horaAnterior: reg.horaAnterior, tipo: tipoLabel });
+      } else if (reg.status !== 'registrada') {
+        throw new Error('instabilidade');
       } else {
         const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Recife' });
         setFb({ kind: 'sucesso', pessoa, hora });
       }
     } catch {
-      setFb({ kind: 'invalido' });
+      // falha de rede/servidor: não diz "QR não encontrado" (o cartão pode estar certo)
+      setFb({ kind: 'instabilidade' });
     }
     setTimeout(() => voltarAoScanner(), 3000);
   };
@@ -154,7 +160,7 @@ export function Refeicao() {
     const onKey = (e: KeyboardEvent) => {
       // Ignora se estiver em loading/sucesso/duplicada/invalido
       const state = fbRef.current.kind;
-      if (state === 'loading' || state === 'sucesso' || state === 'duplicada' || state === 'invalido') return;
+      if (state === 'loading' || state === 'sucesso' || state === 'duplicada' || state === 'invalido' || state === 'instabilidade') return;
 
       if (e.key === 'Enter') {
         const code = kbBuffer.current.trim();
@@ -309,6 +315,17 @@ export function Refeicao() {
               <p className="text-orange-200 text-sm mt-1">
                 Permitido: {fb.permitidas[0]}
               </p>
+            </div>
+          </div>
+        )}
+
+        {/* Instabilidade */}
+        {fb.kind === 'instabilidade' && (
+          <div className="w-full h-full bg-amber-500 flex flex-col items-center justify-center gap-4 px-6">
+            <XCircle size={56} className="text-white" />
+            <div className="text-center">
+              <p className="text-2xl font-black text-white">Sistema instável</p>
+              <p className="text-amber-100 text-sm mt-2">Não foi possível registrar. Leia o QR de novo em instantes</p>
             </div>
           </div>
         )}
